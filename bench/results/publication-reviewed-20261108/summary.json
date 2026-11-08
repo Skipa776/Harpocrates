@@ -1,0 +1,24 @@
+{
+  "created_utc": "2026-11-08T02:56:54.753498+00:00",
+  "scope": "production scan-step and read-tool functions; synthetic regex fixture",
+  "checks": {
+    "input_contains_canary": true,
+    "safe_read_removed_canary": true,
+    "scan_step_removed_canary": true,
+    "auth_header_builder_preserves_auth": true,
+    "duplicate_json_key_blocked": true,
+    "noncredential_header_secret_blocked": true
+  },
+  "forward_body_sha256": "c6d978d298977f127af1389aaf521f94c4c19b65355fbfa917b244b33da90906",
+  "duplicate_key_reason": "HARPO-BLOCK-PARSE",
+  "header_secret_reason": "HARPO-BLOCK-HEADER-SECRET",
+  "ambiguous_candidate_result": "HARPO-BLOCK-SCAN-ERROR",
+  "model_inference": "not exercised; ambiguous probe runs only when ML runtime is unavailable",
+  "ml_probe_diagnostic": {
+    "exception_type": "MLVerificationError",
+    "missing_module": null
+  },
+  "http_receiver": "not tested: socket creation denied with PermissionError EPERM",
+  "claude_transcript_and_permission_preview": "not tested: Claude worker Bash sandbox cannot start",
+  "lm_studio": "pending user-run experiment outside VM"
+}

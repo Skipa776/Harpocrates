@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="How Harpo redacts detected secrets, where agent transcripts remain exposed, and the evidence needed for a fair CredData comparison.">
+  <meta name="author" content="Joshua Do">
+  <title>What leaves your machine when an agent reads a secret? — Harpocrates</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#article">Skip to article</a>
+<header class="masthead">
+  <a class="wordmark" href="../../README.md">Harpocrates</a>
+  <nav aria-label="Project"><a href="../../README.md">Readme</a><a href="../benchmark.md">Evidence</a><a href="https://github.com/Skipa776/Harpocrates">Source ↗</a></nav>
+</header>
+<div class="hero">
+  <p class="eyebrow">Engineering · Secrets and coding agents</p>
+  <h1>What leaves your machine when an agent reads a secret?</h1>
+  <p class="dek">Tracing Harpo’s read and request boundaries, with a benchmark protocol that makes room for failures.</p>
+  <p class="meta">Joshua Do · November 8, 2026 · <span id="reading-time">About 7 minutes, estimated at 220 words/minute</span></p>
+</div>
+<div class="layout">
+<aside><nav aria-label="Article sections"><p class="toc-label">On this page</p><a href="#boundary">Where exposure happens</a><a href="#scanner">Inside the scanner</a><a href="#claude">The Claude integration</a><a href="#experiment">What we checked</a><a href="#benchmark">A fair comparison</a><a href="#limits">What remains exposed</a><a href="#next">Evidence to collect next</a></nav></aside>
+<main><article id="article">
+<div class="notice"><strong>Evidence draft.</strong> Local read-function and request-scan checks are complete. The full CredData comparison, HTTP receiver capture and Claude preview/transcript experiment could not run in this environment. There is no measured scanner ranking in this article.</div>
+
+<section id="boundary"><h2>A file read can become a request</h2>
+<p>A coding agent opens a configuration file to understand a connection failure. The file contains a token. Once that value appears in a tool result, it can become context for the next model call. The developer may be thinking about a local file operation while the harness is preparing a remote request.</p>
+<p>Harpo addresses this path in two places. Its read tools replace detected secrets before returning text to the agent. An optional egress gate scans supported requests on their way to the configured provider. The distinction affects both protection and evidence: changing the outgoing copy does not undo everything that happened locally.</p>
+<p>Anthropic documents plaintext session transcripts that can contain file contents and command output. Typed prompt history is a separate artifact. That supports a concern about local retention, but it does not settle whether a permission preview, without an executed read, stores or transmits a particular value. That case needs its own controlled test. <a href="https://code.claude.com/docs/en/claude-directory#plaintext-storage">Claude Code’s storage documentation</a> describes the documented behavior.</p>
+</section>
+
+<section id="scanner"><h2>The scanner makes local decisions</h2>
+<p>The project is Harpocrates; its command-line tool is <code>harpo</code>. Signature rules identify recognizable credential formats. Entropy and context extract less obvious candidates, and a bundled ONNX model evaluates candidates the rules do not settle. A signature match can bypass ML. The detector does not ask a cloud model whether a string is a secret.</p>
+<figure><div class="diagram"><img src="assets/cli.svg" alt="Files enter harpo scan, then regex and candidate extraction. Signature matches go to findings; ambiguous candidates pass through the local ONNX model." width="1040" height="518"></div><figcaption>Filesystem scan architecture. <a href="../diagrams/cli-reviewed.html">Open the interactive Archify view</a>. Source mappings and the automatic Git-verification limitation are recorded in <a href="../diagrams/README.md">diagram provenance</a>. On small screens, scroll the diagram or open it separately.</figcaption></figure>
+<p>Detection and reporting have separate choices. The shipped model has a precision-oriented commit profile and a recall-oriented gate profile. The CLI’s additional confidence floor does not replace the model threshold. Its normal output masks values, potentially retaining a prefix and suffix; a read-tool placeholder replaces the detected value instead. Those outputs should not be treated as interchangeable redaction guarantees.</p>
+<p>For a developer trying the filesystem scanner, the basic operation is short:</p>
+<pre><code>harpo scan ./my_project --json
+harpo scan ./my_project --fail-on high</code></pre>
+<p>The first command requests structured findings. The second changes the severity at which findings cause a nonzero exit. Git history is a separate mode. A missing model is an error, not a successful fallback scan with equivalent detection quality.</p>
+<figure class="animation"><label><input type="checkbox"> Animate the scanner walkthrough</label><img class="still" src="assets/scanner-flow.png" alt="Scanner walkthrough still: findings can miss secrets and contain false alarms." width="800" height="250"><img loading="lazy" decoding="async" class="gif" src="assets/scanner-flow.gif" alt="Scripted four-scene diagram of the scanner architecture; model inference was not exercised in this run." width="800" height="250"><figcaption>An authored explanatory animation, not a terminal recording or speed measurement. <a href="assets/scanner-flow.txt">Text version</a>.</figcaption></figure>
+</section>
+
+<section id="claude"><h2>The plugin is an interface to the protection</h2>
+<p>The Claude prompt plugin draws an edit-permission card and exposes <code>/harpo</code> allowlist commands. It depends on the installed CLI hook. Installing that visual interface alone does not create a detection boundary.</p>
+<p>The hook can refuse a detected secret-bearing read and direct Claude toward the MCP <code>safe_read</code> tool. Claude must make that tool call; the hook does not silently read the file through MCP on its behalf. The tool scans and replaces detected values, then returns text the harness can put into context.</p>
+<figure><div class="diagram"><img src="assets/claude-integration.svg" alt="Claude prompt plugin and CLI hook handle permissions; the agent can call MCP safe_read for local files and optionally route supported provider requests through an egress gate." width="1130" height="628"></div><figcaption>The permission interface, read path and optional provider gate have different responsibilities. <a href="../diagrams/claude-integration-reviewed.html">Interactive view</a>; <a href="../../plugins/harpocrates-prompt/README.md">plugin requirements and exact override behavior</a>.</figcaption></figure>
+<p>An approved edit grant or an allowlisted file weakens this read boundary. These are user choices with consequences, rather than evidence that a file has become harmless. The plugin’s documentation says which exact choices grant access and when the card steps aside for Claude’s normal dialog.</p>
+<p>The hook is not complete mediation of shell behavior: scripts and some Git-output paths can bypass its best-effort parsing. Codex’s hook covers Bash, not other file tools such as <code>apply_patch</code>; its permission profile applies to sandboxed commands, and it has no Claude-style interactive edit-grant card. Provider-bound scanning is a separate layer with its own limits.</p>
+</section>
+
+<section id="experiment"><h2>What the local checks actually showed</h2>
+<p>This run used one generated value matching GitHub token syntax, with no associated account. The production read function and request scanner ran directly. They were not replaced by a detector that always accepts the fixture. The regex path let these checks run without the missing ML dependencies.</p>
+<p>The fixture is a repeated-character synthetic value. It tests a recognized format, not the diversity of real credentials:</p>
+<pre><code>token = "ghp_BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"</code></pre>
+<p>The read function returned a numbered line containing <code>&lt;&lt;HARPO:api_token:2fe0&gt;&gt;</code>, plus a warning that the placeholder was not a real value. A separate request-scanner instance produced this body:</p>
+<pre><code>{
+  "model": "local-fixture",
+  "max_tokens": 32,
+  "messages": [{
+    "role": "user",
+    "content": "token = \"&lt;&lt;HARPO:api_token:1b41&gt;&gt;\"\n"
+  }]
+}</code></pre>
+<p>The suffixes differ because the two instances used different random session keys. They are short session-keyed identifiers, not fragments of the token. The block above is formatted for readability; the saved request files contain the exact input and forwarding bytes, with SHA-256 values in the summary.</p>
+<p>Seven assertions passed, including removal in both paths, unchanged fixture-file hashes, preservation of synthetic provider authentication by the header builder, and the specific block reasons for malformed JSON and a detected secret in a non-credential header. A separate candidate needing unavailable ML produced a scan-error block.</p>
+<p>These observations do not establish corpus recall, real-provider compatibility or model comprehension. Socket creation was denied, so no HTTP receiver captured a request. No Claude session or transcript was tested. The distinction is visible in the <a href="../../bench/results/publication-final-20261108/summary.json">machine-readable evidence</a>, rather than hidden behind a general “zero leaks” claim.</p>
+<figure class="animation"><label><input type="checkbox"> Animate the redaction walkthrough</label><img class="still" src="assets/redaction-flow.png" alt="Redaction limits: raw local tool output can remain, and the Claude history test is pending." width="800" height="250"><img loading="lazy" decoding="async" class="gif" src="assets/redaction-flow.gif" alt="Scripted explanation of generated input, safe_read, request scanning and the limits of local transcript protection." width="800" height="250"><figcaption>Based on saved function checks. The local-transcript scene describes a documented risk, not a reproduced session. <a href="assets/redaction-flow.txt">Text version</a>.</figcaption></figure>
+</section>
+
+<section id="benchmark"><h2>A comparison needs the same question</h2>
+<p>The planned comparison includes Harpo, TruffleHog, Gitleaks, CredSweeper and detect-secrets. Samsung’s CredData provides obfuscated files and reviewed annotations. Its published comparison is dated April 2022, so its table cannot stand in for measurements of current tools.</p>
+<p>All five tools should scan the same reconstructed files in filesystem mode. Running one against Git history and another against a directory would change the task. Selected positive snippets would also hide traversal and surrounding-context effects. Because values are obfuscated, credential verification is disabled; this comparison asks whether tools detect annotated material, not whether credentials authenticate.</p>
+<p>The common scorer uses annotated file/line intervals. It collapses duplicate annotations, treats an interval containing a positive label as positive, and matches finding start lines consistently across tools. This sacrifices token-level precision, particularly when several values share a line, but makes the unit explicit. It is a custom protocol, not a claim to reproduce the official scorer.</p>
+<p>Hits outside annotations remain unjudged. Silently calling all of them false would punish tools for finding material the labels did not cover. Precision on annotated intervals also cannot be presented as a repository-wide alarm rate. File skips, errors and category support belong beside any score.</p>
+<div class="notice"><strong>Comparison pending.</strong> GitHub/PyPI DNS resolution failed, Python could not bootstrap pip, and the comparator binaries and ML dependencies were absent. The checkout also has only a Git LFS pointer for the ONNX weights, not the materialized model. No accuracy bars, throughput numbers or winner are shown. The <a href="../benchmark.md">protocol</a>, <a href="../../bench/creddata_benchmark.py">runner</a> and <a href="../../bench/results/creddata-preflight-final-20261108/summary.json">preflight</a> are available for the real run.</div>
+<p>Timing will include process and model startup, with sequential repetitions on one machine and declared cache conditions. Three samples support a median and range; they do not support a persuasive tail-latency claim. A manifest of intended files is also not proof that each scanner traversed them. That coverage audit remains a prerequisite for a fair published comparison.</p>
+</section>
+
+<section id="limits"><h2>What can still leave, or stay behind</h2>
+<p>Provider authentication has to reach the provider. Harpo’s header policy preserves it and also exempts other credential-named headers. A project secret placed in one of those headers may pass. The gate therefore cannot be described as removing every secret from every byte of a request.</p>
+<p>Nor does it control every connection an agent or tool can make. A separate network command, connector or transcript upload can bypass the configured API URL. If raw shell output already entered a local transcript, rewriting a later provider request does not erase that local copy. File-read protection and egress filtering cover different points in the data’s path.</p>
+<p>The same care applies to environment variables. A process inheriting a value is different from printing it. Startup-file sourcing and saved shell configuration deserve inspection, but this task has not demonstrated that every inherited variable becomes model context. The preview-only case is still a hypothesis.</p>
+</section>
+
+<section id="next"><h2>The next evidence should be inspectable</h2>
+<p>The outside-VM LM Studio experiment will compare the local receiver’s request body with the formatted input passed to the local model. Its model logs can expose that input; ordinary server operational logs are a separate source. The <a href="../lm-studio-evidence.md">capture procedure</a> specifies fake fixtures, fresh sessions, versions and per-artifact presence checks.</p>
+<p>That experiment should include a denied preview, an approved read, non-printing and printed environment use, safe_read, and gate-only filtering. A model’s failure to repeat a token would not prove absence from its input. Conversely, a token in a local file would not by itself prove a network disclosure.</p>
+<p>For now, Harpo has source-backed boundaries and a narrow, rerunnable demonstration. The full comparison and agent-session claims remain open. The final benchmark report should make it possible to inspect a miss, reproduce a score and see exactly which requests were measured.</p>
+</section>
+
+<div class="references"><p class="kicker">Sources and artifacts</p><ul>
+<li><a href="../benchmark.md">Benchmark protocol, commands, blockers and saved request examples</a></li>
+<li><a href="https://github.com/Samsung/CredData">Samsung CredData</a> · <a href="https://github.com/trufflesecurity/trufflehog">TruffleHog</a> · <a href="https://github.com/gitleaks/gitleaks">Gitleaks</a> · <a href="https://github.com/Samsung/CredSweeper">CredSweeper</a> · <a href="https://github.com/Yelp/detect-secrets">detect-secrets</a></li>
+<li><a href="https://code.claude.com/docs/en/tools-reference#bash-tool-behavior">Claude Code shell behavior</a> · <a href="https://lmstudio.ai/docs/cli/serve/log-stream">LM Studio model logging</a></li>
+<li><a href="../threat-model.md">Harpo threat model</a> · <a href="../data.md">Model/data provenance and historical evaluation limitations</a></li>
+</ul></div>
+</article></main></div>
+<footer>Local HTML/CSS template · No analytics, external fonts or runtime dependencies.<br>Source examined at fd57be34b2fa9f48e773ef8a1b65b6f17760cc6c. Keep the evidence-draft notice until the missing measurements are completed.</footer>
+</body>
+</html>
