@@ -192,6 +192,9 @@ pub(crate) struct Candidates {
     quoted_literal: Regex,
     bearer: Regex,
     header_secret: Regex,
+    /// Every HEADER_SECRET match has one of these words (folded by the same `(?i)`) and a `:`; its Unicode `[\w-]{0,40}`
+    /// runs are slow, so lines without both skip it (about half the scan time on OSS code before this check).
+    header_word: Regex,
     url_in_line: Bounded,
     url_piece: Regex,
     words_joined: Regex,
@@ -215,6 +218,7 @@ impl Candidates {
             quoted_literal: Regex::new(QUOTED_LITERAL)?,
             bearer: Regex::new(BEARER)?,
             header_secret: Regex::new(HEADER_SECRET)?,
+            header_word: Regex::new(r"(?i)key|token|sig|secret")?,
             url_in_line: Bounded::new(URL_IN_LINE)?,
             url_piece: Regex::new(URL_PIECE)?,
             words_joined: Regex::new(&format!("^(?:{WORDS_JOINED})$"))?,
@@ -246,7 +250,11 @@ impl Candidates {
             groups(&self.quoted_literal, 1),
             self.colon_credential.spans(target, 1),
             groups(&self.bearer, 1),
-            groups(&self.header_secret, 1),
+            if target.contains(':') && self.header_word.is_match(target) {
+                groups(&self.header_secret, 1)
+            } else {
+                Vec::new()
+            },
         ];
         spans.extend(
             shaped

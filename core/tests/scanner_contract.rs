@@ -165,3 +165,27 @@ fn legacy_openai_pattern_does_not_duplicate_strict_formats() {
         assert_eq!(findings[0].kind, expected);
     }
 }
+
+#[test]
+fn header_secret_prefilter_keeps_case_folded_keywords() {
+    // U+212A KELVIN SIGN folds to "k" under (?i), so the HEADER_SECRET prefilter must fold the same way.
+    // U+017F LONG S folds to "s" the same way.
+    for header in [
+        "X-Api-Key",
+        "X-Api-\u{212A}ey",
+        "X-\u{17F}ig",
+        "X-\u{17F}ecret",
+    ] {
+        let findings = scan_text(
+            &format!("{header}: Zq8xW2mN4pL7vR1t\n"),
+            &options(Some("notes.txt")),
+        )
+        .expect("scan succeeds");
+        assert!(
+            findings
+                .iter()
+                .any(|finding| finding.token == "Zq8xW2mN4pL7vR1t"),
+            "{header}"
+        );
+    }
+}
