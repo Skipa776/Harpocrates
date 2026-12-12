@@ -5,10 +5,12 @@
 //! features and ML verification.
 
 mod candidates;
+mod model_rows;
 #[cfg(feature = "python")]
 mod python;
 
 use candidates::{CharIndex, assigned_name, context_window};
+pub use model_rows::{model_row, model_row_patterns};
 use regex::{Regex, RegexSet};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
@@ -124,6 +126,21 @@ pub struct FileScanResponse {
 pub struct BatchScanResponse {
     pub protocol_version: u32,
     pub files: Vec<FileScanResponse>,
+}
+
+/// A file's model rows: the 1-based lines with a finding or matched by a model-row rule (`model_rows`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileModelRows {
+    pub path: PathBuf,
+    pub lines: Vec<usize>,
+    pub scanned: bool,
+    pub error: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModelRowsResponse {
+    pub protocol_version: u32,
+    pub files: Vec<FileModelRows>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -449,6 +466,56 @@ pub fn scan_batch(request: BatchScanRequest) -> Result<BatchScanResponse, ScanEr
         protocol_version: PROTOCOL_VERSION,
         files,
     })
+}
+
+/// The model rows of each file in a batch: its finding lines and the lines a model-row rule matches. A file the scan
+/// does not read (binary, unreadable) has none, with the `scanned` and `error` that `scan_batch` gives it. Each file
+/// is read twice (`file_model_rows`): a failed second read also gives `scanned: false` with the error and no lines.
+pub fn model_rows_batch(request: BatchScanRequest) -> Result<ModelRowsResponse, ScanError> {
+    if request.protocol_version != PROTOCOL_VERSION {
+        return Err(ScanError::new(format!(
+            "unsupported protocol version {}; expected {PROTOCOL_VERSION}",
+            request.protocol_version
+        )));
+    }
+
+    let files = request
+        .files
+        .into_iter()
+        .map(|file| {
+            let rows = file_model_rows(&file.path, file.memory_cap);
+            FileModelRows {
+                path: file.path,
+                scanned: rows.is_ok(),
+                error: rows.as_ref().err().map(ToString::to_string),
+                lines: rows.unwrap_or_default(),
+            }
+        })
+        .collect();
+
+    Ok(ModelRowsResponse {
+        protocol_version: PROTOCOL_VERSION,
+        files,
+    })
+}
+
+/// A file's finding lines and rule lines, sorted and unique. The file is read twice: the scan, then the rules. A file
+/// changed between the two reads can mix line numbers of both versions, and a failed second read is an error (the
+/// caller reports `scanned: false`). A binary or empty file has no lines to read again.
+fn file_model_rows(path: &Path, memory_cap: Option<usize>) -> Result<Vec<usize>, ScanError> {
+    let response = scan_file_response(path, memory_cap)?;
+    let mut lines: Vec<usize> = response.findings.iter().map(|finding| finding.line).collect();
+    if response.line_count > 0 {
+        let read_error = |error: io::Error| {
+            ScanError::new(format!("failed to read {}: {error}", path.display()))
+        };
+        let reader = BufReader::with_capacity(PIECE_OVERLAP, File::open(path).map_err(read_error)?);
+        let memory_cap = memory_cap.unwrap_or(MEMORY_CAP);
+        lines.extend(model_rows::rule_lines(reader, memory_cap).map_err(read_error)?);
+    }
+    lines.sort_unstable();
+    lines.dedup();
+    Ok(lines)
 }
 
 pub fn scan_directory(request: DirectoryScanRequest) -> Result<BatchScanResponse, ScanError> {
