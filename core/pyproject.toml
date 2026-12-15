@@ -6,7 +6,7 @@ build-backend = "maturin"
 
 [project]
 name = "harpo-native"
-version = "1.4.1"
+version = "1.5.0"
 description = "Harpo's regex and entropy rules in Rust, as an optional Python extension module"
 readme = "README.md"
 license = { text = "MIT" }

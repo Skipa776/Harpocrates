@@ -247,6 +247,10 @@ def run(args) -> tuple[dict, int]:
                 normalized = found
                 samples.append({"seconds": elapsed, "peak_rss_kib": int(rss.read_text().strip()) if rss.exists() else None,
                                 "reported_scanned_files": payload.get("scanned_files") if tool == "harpo" else None})
+                (output / f"{tool}-progress.json").write_text(json.dumps(
+                    {"tool": tool, "samples": samples, "finding_start_lines": len(normalized)}, indent=2) + "\n")
+                print(json.dumps({"tool": tool, "sample": iteration + 1, "seconds": elapsed,
+                                  "finding_start_lines": len(normalized)}), flush=True)
             (output / f"{tool}-locations.json").write_text(json.dumps(normalized, indent=2) + "\n")
             result["scanners"][tool] = {"status": "measured", "version": version, "command": command,
                 "coverage": "default traversal, not audited; intended corpus manifest is not proof of files scanned",
@@ -261,6 +265,8 @@ def run(args) -> tuple[dict, int]:
         except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as error:
             result["scanners"][tool] = {"status": "failed", "error_type": type(error).__name__,
                                          "completed_samples": samples}
+        (output / f"{tool}-summary.json").write_text(json.dumps(result["scanners"][tool], indent=2) + "\n")
+        (output / "summary.json").write_text(json.dumps(result, indent=2) + "\n")
     complete = all(v["status"] == "measured" for v in result["scanners"].values())
     result["status"] = "measured_default_traversal_coverage_unaudited" if complete else "incomplete"
     return result, 0 if complete else 2

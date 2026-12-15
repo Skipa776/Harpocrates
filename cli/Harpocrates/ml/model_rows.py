@@ -44,13 +44,25 @@ _ASCII_LOWER = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
 
 
 def model_row_patterns() -> List[Tuple[str, str]]:
-    """Every model-row pattern by name, in the order harpo_native.model_row_patterns() lists them."""
+    """
+    Description: Every model-row pattern by name, in the order harpo_native.model_row_patterns() lists them.
+    Parameters: None
+    Output: A list of (name, pattern text) pairs for the ten patterns.
+    """
     return [("assign", ASSIGN), ("cli", CLI), ("scheme", SCHEME), ("call", CALL), ("pair", PAIR), ("jwk", JWK),
             ("curl", CURL), ("nkey", NKEY), ("PEM", PEM), ("PEM_END", PEM_END)]
 
 
 def model_row(line: str, previous: Optional[str] = None) -> bool:
-    """Whether a line is a model row by the pattern rules (not by a finding); `previous` is the line before it."""
+    """
+    Description: Whether a line is a model row by the pattern rules, not by a finding. Only the first 32,768 characters
+        of the line are matched. The folded patterns run on the head with ASCII A-Z lowercased; the exact patterns run on
+        the head as it is. A line also counts when the line before it is a PEM private-key BEGIN header.
+    Parameters:
+        line: the line to test.
+        previous: the line before it, or None for the first line.
+    Output: True when the line is a model row by the pattern rules, otherwise False.
+    """
     head = line[:LINE_CHARS]
     folded = head.translate(_ASCII_LOWER)
     if any(rx.search(folded) for rx in _FOLDED_RX) or any(rx.search(head) for rx in _EXACT_RX):
@@ -59,7 +71,14 @@ def model_row(line: str, previous: Optional[str] = None) -> bool:
 
 
 def model_rows(lines: Sequence[str], finding_lines: Iterable[int]) -> List[int]:
-    """The sorted 1-based model rows of a file's lines, given the 1-based lines that have a finding."""
+    """
+    Description: The model rows of a file: the lines that have a finding, joined with every line that model_row() accepts
+        (each line is tested with the line before it).
+    Parameters:
+        lines: the lines of the file.
+        finding_lines: the 1-based numbers of the lines that have a finding.
+    Output: The sorted list of 1-based model row numbers, with no repeats.
+    """
     rows = set(finding_lines)
     rows.update(number for number, line in enumerate(lines, 1)
                 if model_row(line, lines[number - 2] if number > 1 else None))

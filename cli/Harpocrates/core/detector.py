@@ -27,6 +27,8 @@ from Harpocrates import envvars
 from Harpocrates.core import classification
 from Harpocrates.core.classification import extract_var_name, infer_category
 from Harpocrates.core.result import EvidenceType, Finding, Severity
+from Harpocrates.core.passwords import OPEN_VALUE_REASON, UnterminatedPassword, password_findings
+from Harpocrates.detectors import ported_rules
 from Harpocrates.detectors.entropy_detector import looks_like_secret, shannon_entropy
 from Harpocrates.detectors.path_tokens import benign_path_token
 from Harpocrates.detectors.regex_patterns import CRITICAL_SIGNATURES, HIGH_SIGNATURES
@@ -380,7 +382,7 @@ def rule_patterns() -> List[Tuple[str, str]]:
     out += [(name, "".join(sorted(globals()[name]))) for name in _SYMBOL_SETS]
     out += [("_URL_TRAILING", _URL_TRAILING), ("_VAR_NAME_WINDOW", str(classification._VAR_NAME_WINDOW)),
             ("_SEGMENT_CAP", str(classification._SEGMENT_CAP))]
-    return out
+    return out + ported_rules.records()
 
 
 _UNSET = object()
@@ -425,7 +427,9 @@ def _scan_line(line: str, lineno: int, file: Optional[str], continued: Optional[
     """
     native = _native_module()
     if native is None:
-        return _python_scan_line(line, lineno, file, continued)
+        existing = _python_scan_line(line, lineno, file, continued)
+        ported = findings_from_raw(ported_rules.raw_hits(line, lineno, continued), file=file)
+        return existing + ported_rules.unshadowed(existing, ported)
     raw = native.scan_line(line, lineno, _file_ext(file) if file is not None else "", continued)
     return findings_from_raw(json.loads(raw), file=file) if raw else []
 
@@ -658,26 +662,88 @@ def _apply_block_comment_flag(line_findings: List[Finding], in_block: bool) -> L
     ]
 
 
-def _collect_text_findings(text: str) -> List[Finding]:
+_LINE_BREAKS = "\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029"  # the characters at which str.splitlines() ends a line
+
+
+def _open_value_finding(text: str, lineno: int, line_start: int, line: str, start: int) -> Finding:
+    """
+    Description: The PASSWORD_ASSIGNMENT finding for a quoted password value still open at the end of its line. Its
+        token runs from the FIRST COLUMN of that line to the end of the text, without the final line terminators, so
+        every other finding of the line lies inside it and none can be replaced first and leave a tail. The snippet
+        holds only the line text before the value.
+    Parameters:
+        text: the whole text being scanned.
+        lineno: the 1-based line number where the value starts.
+        line_start: the offset in text where that line starts.
+        line: the line text (without its terminator).
+        start: the column in line where the value starts.
+    Output: A Finding with the fields of password_findings and category_reason OPEN_VALUE_REASON; its token is an exact
+        substring of text.
+    """
+    return Finding(
+        type='PASSWORD_ASSIGNMENT', snippet=line[:start][:200], evidence=EvidenceType.REGEX,
+        file=None, line=lineno, token=text[line_start:].rstrip(_LINE_BREAKS), token_start=0, token_end=len(line),
+        severity=Severity.HIGH, confidence=None, category='password', category_reason=OPEN_VALUE_REASON,
+    )
+
+
+def _collect_text_findings(text: str, *, password_policy: bool = False, file: Optional[str] = None,
+                           open_value_to_end: bool = False) -> List[Finding]:
     """
     Description: Scan text line by line while tracking block comments to retain all raw candidates.
     Parameters:
         text: Source text to scan.
+        password_policy: Apply conservative explicit-password handling for protected reads and
+            egress. Off for ordinary filesystem/commit detection; not a classifier probability.
+        file: The file the text came from. Its extension is given to the line scanner only when it is a
+            high-risk one (.env, .pem, .key, ...: more rules fire there), and the findings of the plain scan
+            are kept beside those; for every other file the lines are scanned as before, without an extension,
+            so the low-noise shortcut for markup files never removes a candidate here. Giving the path can
+            only add findings. They carry file=None either way.
+        open_value_to_end: The caller holds the whole text. An unterminated quoted password value is then
+            one finding running from the first column of its line to the end of the text, and the policy
+            stops for later lines. When False the UnterminatedPassword error propagates.
     Output: List of findings including evidence=ML; may update the file-extension cache through
-        scanning.
+        scanning. Raises UnterminatedPassword (a ValueError) and the policy's over-limit ValueError.
     """
     findings: List[Finding] = []
     in_block_comment = False
-    for lineno, line in enumerate(text.splitlines(), start=1):
+    policy_open = False
+    line_start = 0
+    scan_file = file if file is not None and _file_ext(file) in HIGH_RISK_EXTENSIONS else None
+    for lineno, raw in enumerate(text.splitlines(keepends=True), start=1):
+        line = raw.splitlines()[0]
         stripped = line.strip()
         # Track /* */ block state: a line can open and close on the same line
         # (/* ... */), in which case we must NOT set in_block for the next line.
         opens = stripped.count("/*")
         closes = stripped.count("*/")
         was_in_block = in_block_comment and not stripped.startswith("/*")
-        line_findings = _scan_line(line, lineno, file=None)
+        line_findings = _scan_line(line, lineno, file=scan_file)
+        if scan_file is not None:
+            line_findings = [dataclasses.replace(f, file=None) for f in line_findings]
+            # The extension adds rules but also changes how URLs are read: keep what the plain scan proposes as well,
+            # so that giving the path never removes a candidate.
+            seen = {f.token for f in line_findings}
+            line_findings += [f for f in _scan_line(line, lineno, file=None) if f.token not in seen]
+        if password_policy and not policy_open:
+            known = {f.token for f in line_findings if f.evidence == EvidenceType.REGEX}
+            try:
+                policy = password_findings(line, lineno, None)
+                opened = None
+            except UnterminatedPassword as exc:
+                if not open_value_to_end:
+                    raise
+                policy = password_findings(line[:exc.start], lineno, None)  # earlier values on this line
+                opened = _open_value_finding(text, lineno, line_start, line, exc.start)
+                policy_open = True
+            line_findings.extend(f for f in policy if f.token not in known)
+            if opened is not None:
+                line_findings.append(opened)
         findings.extend(_apply_block_comment_flag(line_findings, was_in_block))
         in_block_comment = (in_block_comment and closes == 0) or (opens > closes)
+        line_start += len(raw)
+    findings = ported_rules.resolve_pairs(findings)
     return findings
 
 
@@ -720,6 +786,7 @@ def _collect_file_findings(path_obj: Path, memory_cap: Optional[int] = None) -> 
         earlier |= found
         opens, closes = fresh.count("/*"), fresh.count("*/")
         in_block_comment = (in_block_comment and closes == 0) or (opens > closes)
+    findings = ported_rules.resolve_pairs(findings)
     return findings
 
 

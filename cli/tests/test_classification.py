@@ -38,8 +38,9 @@ def test_signature_mapping_all_known_signatures() -> None:
 def test_signature_to_category_has_no_orphaned_entries() -> None:
     """Every key in _SIGNATURE_TO_CATEGORY must have a corresponding regex."""
     from Harpocrates.core.classification import _SIGNATURE_TO_CATEGORY
+    from Harpocrates.detectors import ported_rules
     from Harpocrates.detectors.regex_patterns import CRITICAL_SIGNATURES, HIGH_SIGNATURES
-    all_sig_names = set(CRITICAL_SIGNATURES) | set(HIGH_SIGNATURES)
+    all_sig_names = set(CRITICAL_SIGNATURES) | set(HIGH_SIGNATURES) | set(ported_rules.NAMES)
     for name in _SIGNATURE_TO_CATEGORY:
         assert name in all_sig_names, (
             f"_SIGNATURE_TO_CATEGORY has orphaned key '{name}' with no corresponding regex"

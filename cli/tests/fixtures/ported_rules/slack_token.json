@@ -1,0 +1,544 @@
+{
+ "description": "Synthetic Slack lines from a seeded generator (seed 20261214); no real credential text. upstream_lines is CredSweeper 1.19.6's answer for Slack Token; signature_lines is the SLACK_TOKEN signature pattern applied directly; expected_lines is their union.",
+ "lines": [
+  "token = xapp-ftve4cpk96Rft0JdPJb6hhNNU6KcHAlXekglbRY4HZO ",
+  "token = xoxa-dW-8nQmKOhuC5SNVn3l1Psd6t93ynRSNvNllmUSGzTW ",
+  "token = xoxb-YhIqVj8xwNVOdOnUSIvlxPflaGuxPqLOqzotVVLpYOf ",
+  "token = xoxp-w77PMqqM1qz1U7NYATlEhDBpcs6tVykkrZDzCMKMrZN ",
+  "token = xoxr-2t8qxMyB64hvwqBkIkpmSIbRlRUZppUJHnEo4mXYm7k ",
+  "token = xoxs-BEvrII3PZGXqmDIcPMFQKPbAgLWhaFJ0SYe91iwO9VP ",
+  "token = xoxe-wHw1jeLPPHY-CuuQFyd5lKBULzkXIoJgpixW0BfWtNa ",
+  "token = xox1-wef2j-ei4rlqTAwclQCqeng59TAxPE3vEPnadetn48K ",
+  "token = xoxB-1JxOt1iZBDZZ8UrfrDJCLixMo-g5vT6e66nAhn6rgrV ",
+  "token = xap-1M5eRFVwqU0xRqs2ndShWpuOw7e3Ja0T0zOEKLYZqoP ",
+  "token = xoxp-iDpxaQNNl ",
+  "token = xoxp-de0RaKd7T6 ",
+  "token = xoxp-r3Mmbsb1msb ",
+  "token = xoxp-pwDGsaXVh-iZDwZEfheKEyjpVmDKdyFl2mvkhFZXy9kCIzbxCqZ8OEe454Ldgd2k9p1HclbMBQ589ZRHDzfbC-TBS7m9Vusfh02t ",
+  "token = xoxp-t8zOk4r43sFoaUUTo9Qp2ecQm5XFe-QXxV7yU0KCjNRGxUCGohxsdsDuxk9apw5XjlA7xaPqgTwjNfiLfDe1zXuhyKrv4UjIihpKbUV6JBOdUeytAiDKkGiFZThelA1L1GvhS7SC1RLzUFdxLTmsO3FyhvTOiHmTLr3lSe2aslx8fYn-WnXw2u-EvXQnbBcnkLT1UqDupFurKmoanOeB4GeQxaXR9l04rQKbONtOl00hbRqXDDfEl8K9JY ",
+  "token = xoxp-ULuOc7oY8KOwjPPusUwb1PKWP88Px10eYK9BloCD1KkgnA-lCr30br2SmH7JhLD1G-n1900SlkWoXz4aASrSVeonYGDZQJGS0rA6vWwcWBiFqFYHFB1nzjhFbnQyNYx5LgV-9hevDpxbSDv2x3I5Pl0Nu1PsNyhgIbN7zLzfenmmFe4955BeytnJ2PCk9uefNlmLUJ3GE1XwwvV4EKtRai2jtlr8Zz2zVNiZCvRtGo6BxVHR6IV4dlP8CNU ",
+  "token = xoxe-dpVStaqpMcXBqZ2Em30f1upbu1qSdPqQXPhW5oQ7yWhg",
+  "token = xoxe-JhE67v7e-SOSos6U0kXyH74jC5NQTeNyQQeYeOjU3717",
+  "token = xoxe-5pXgHqiCpFHS8VMOrbYxfB0TWzy8kyJvjpVW3ow1uS7_",
+  "token = xoxe-xUVzWgZAswtv9bTn7eHmR-MXXs6x-mTC7WYeOxJEIoH-",
+  "token = xoxe-rEprQ-TSZPfhHOtxWTey0vtj44m1OHINNXSrV83wyPQ ",
+  "token = xoxe-2zBLMohcns2O0QtLJ3XP4LRS3-rkc7Hv5zSwB43YFek\"",
+  "token = xoxe-AtOM1jedodBmyCH1DYy16dVajdfF3ueJVVJC7igTqYt=",
+  "token = xoxe-9BppOI1ucRYDSDjWC7cXRzXjSlWKQLYQA3VlcsPfcmG",
+  "token = xoxb-decimalsal ",
+  "token = xoxb-gridstopdi ",
+  "token = xoxb-ectedZZWZQQKWJXWXQJJKJQJXKWKWXJXQQZ ",
+  "token = xoxb-viewspacingquotehavingbyteminQZJKWK ",
+  "token = xoxb-JZJQZKKXXZXWXXJXWQXXJJKJKKKXJKQJZQJWZQJJJKZJWXKZJZQZZKZJZJZKXQZKQ ",
+  "token = xoxb-humanmanufaderfromdisabouslyQKXJJZJKQXZQZJZZXZKWQZXXZKQQZKWXWKKKJ ",
+  "token = xoxb-XKQXZZWZZWKJWQZQQQKZJKQXZKWXZXJKXXWQJXJKZXJJQZKZKZZJWQJZQWWZXWQXZWWWWXXWJQWQWQQJJKQZKZWQKXJWKWWQQQZXWJWZWZJJJXWJQXXKZQXZKXWJWXKQQWWWJWZ ",
+  "token = xoxb-toleranexus333collectpropQJJKJZKWZQZJQZZKWZXKKWZZXZWZQXWWQXQZWJKQKZQWJWXZZKXQJQQZKJXWQXKZQZJZKJXJWKZJWWQKQXKZXKXXZZKQZWQQWWQJJZWKKWQKZZ ",
+  "token = xoxb-rgplOKEKDcabcdeffx0gpZ6EUcXh0WDQAai5ih ",
+  "token = xoxb-nbaedzHifPabcdeoZSW2QHpR5QM61r89A4BE2i ",
+  "token = xoxb-halSxQZjgf888888rG959iAEEbmUi9ggIjR5jq ",
+  "token = xoxb-je3NgNCbsX88888vBIjQTvkiMjoRO8tLk63itI ",
+  "xoxb-f2EVzOkXI",
+  "xoxb-VrxuK5BNMe",
+  "xoxb-U8cHiEW81Ii",
+  "lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem token = xoxb-Zj6hoougrG7BbYfE5Lk2WkJ7RLTXVxws1GCmjy170J0 ",
+  "lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem lorem token = xoxb-b-JL7H7Fnv1qEOgyzXtd0JxbR8puU0vSsrypUkz2gGj ",
+  "token = xoxb-810131701405-popvisuallongprincipidleyd3m9v and other = xoxp-UeD0COQA89MNpGsOWK3qLyYjQ99uZSzMHVkrBV62uJI ",
+  "token = xoxp-6BW9SXjpF5Ry6suaZlnbISDVgZeeposVauHofw-jSJt and other = xoxb-832553845227-7tfU8CkqSI2p3saXPAPSKD5zRiarvk ",
+  "token = xoxb-376078112967-tickylijeZcheIFgAsz5Nl3V5UPNFG ",
+  "token = xoxb-9688122278-5D6kc3ScdDdiLlaiVReMfPq9 ",
+  "token = xoxb-8499133619987-dwh1Pv8VPjuavRKE0KjMkqBVo5aUe1wPC4EcQIOVIWd3qH0e ",
+  "token = xoxb-071933541-4Eni1wAr0qYiRQR8HX32kfeoL4nsGZ ",
+  "token = xoxb-500696342639-8j4NtIuUgLfzwtP2jSiS5wW ",
+  "token = xoxb-188630622621-corerdOiFy3SIqFrdiRh9tYrzjegUz ",
+  "token = xoxb-209541756214-ectedautencomprsetPgyM3tNEigsJ ",
+  "token = xoxb-52TCfPGXm9vFDL-A-5b8HHGUn5L9kRXhHot5IZT9oi4 ",
+  "token = xoxb-QiLOnhBcOXTmMiYx58DMSUbiGBIRzvEcanXylIiVZHS ",
+  "token = 6VIX8oI4VVy3xTlXkAkfIVX5o2AiuFOuYRCByvbQqh8 ",
+  "    token = xoxb-450925713322-sundinggenransithaviorixupiTdT ",
+  "# token = xoxb-292677997819-triccapespecinvokefigurjNu6R7Z ",
+  "#### xoxb-cs3RaYpchbL8A8wZhL-jfmB2cYsqLxRV9ahN6Pk-vIL xoxb-621896575259-erialresulcamelsinceproblemali ",
+  "\ttoken = xoxb-380961535732-spacearttxrxfieldexpirequalzMD ",
+  "\t# token = xoxb-810858370341-customcenarlittleliftlabmetrAr ",
+  "\t#### xoxb-5gqc1kUiJN2EGZxFPbkelZ8ZX4KpwslRTO8pxH85XuH xoxb-227380111980-mercrecordcamelscont4DRPrPGj9s ",
+  "token = xoxb-organcatego ",
+  "token = xoxb-dispossineK ",
+  "token = xoxb-ZZQWWZXJXXZKQKWXKKJQZJJJKJ ",
+  "token = xoxb-pollprobefilloccurJZWJKJWW ",
+  "token = xoxb-JWJJXXQWQJZZJQJQXZXKKQKQZQK ",
+  "token = xoxb-guestmpegcritZWQJKJZJQXXKJQ ",
+  "token = xoxb-cronZQZZJJZXWQWXXQQXJQWZKJJWJXXXKQZJQWZXXXJJKQXWWWJQWKQKZK ",
+  "token = xoxb-teachercorrectsecurdoctmethodQXKWXWZKJKWQKQXJWZQZZQZWXKKZJ ",
+  "token = xoxb-plexscaliQJQZQXZQWKJWWWJKXWZQKXXQJJXJJZQWXXXWZWZWQJJZJJWQJK ",
+  "token = xoxb-letscalaseenchevronizedWWKXQXXZQJWKJJJQWWJKKKXXZXQJJWJWXXZJ ",
+  "token = xoxb-canZJZJZZKXXQKWZZWZXZWXXXJWZJXWJWQJXKWKKKWJZKZJWJJQWXQXWQXQWKJQWQKQWZXWWZZKKKZZXZZQJZQZZXQZWWXQKWQWQXJWZKZJZXXZKJXJZQJKXWW ",
+  "token = xoxb-tripbookmockbotstretchbigJQZZJWWXXXZQKZKXQXJZKXQQKQZQWWJWJKJZWKWWKKXQZZKJKJZWWKJXJXZKWZZXJWZWZQWWXKJXXKKXJWQJXWJXZWZZQXQQX ",
+  "token = xoxb-QWKXZWXXWXWXQZJZQQQKXZXWWZQXQWZWJWKQQKWQZKWQXKQQJJKJQXXKQXXKKZZZWXKWWXQKJWZXZWZKWKXWXQZWXZZQXWWKWJZZKQZXQZWXKJJZQXXKWQJWXWJ ",
+  "token = xoxb-studeshootletotorolasuchbeginKJKQXWQWQQQQWJWXXXXJWZXJKQXJJZKZJKQXZZWWXWZQZZWJZZKKKJKXKQWQWJZXKWJWWWZQKXWQQWZJJQWQZKZJZJWQJQ ",
+  "token = xoxb-JKKXXKKWKWJKJXZZWWQJJZQXWZQQQXXWJKZQXWJXXWZWJQKXZKXWXKKWZXZZXWWQXWWWKZQXKXZQWWQKJWWWQZKQZKKKKZQJQQWJWZQQXZZJWXJXKWWKXWZQKJWXWZXQQZZJZQZZQJKZKQXKJWQZJXXWZJZQQWZJWJWXZXZQKQQJWQWXKJZZXQWJJXJXXXQXKKWXXJZXZXWQZQJKWQXJKZJJKQKKXWJJQQWXXWZWJKZJXKQZQQQWJZKKKZ ",
+  "token = xoxb-pkcs8whitethumbrruptqosorbiKKJJKQJJQQZZXKKWXWQXZJWZXJWJWXQWQXKWJKXKWKXXQZKKWZWJJJZXKQJQJZKZJWZZKXKXJJKXQQQXXWXJJXJKJXKWZZKZWQXWXZJZKQWQQKZJKZWKQJZZZQKJKQJKWXJKJJQQWZXQKXQKJKWQKZWXWZKXKWQZQXJJWJQXXZZXXJWZJWJWQJKJZXXZJKQJZQJXXXQWJJQXZKZKXZJWWXKZJZJQJXJ ",
+  "token = xoxb-lDWWFJhrkhjkgQQctVcPwy5e48d6KrGkwXo6pshaoLVxgozmd6Ct26i2HoHqqwnSRieomOsQ4EWDYXiVZ15wh6i5aDcgoyoo4KdollSW-n3gby8wJQvnHf2xPTbIrUVb-iw9WUu3YpizTM3mE54BBaOU4ccxz8sG-GmxLuWspAAeUC0IffO5eJmGpyNuzxPJ3y62DwJrditS55UmDGR4TaesIwJY40x2YHWofrRLhCyMsP3S03Kdnx4ree ",
+  "token = xoxb-j4Q9fI9KW9eVeMGHqxX8WBTKDzSbJC9uxyMo0fXb-HdIqfUKVmjLJdbmZo6GXqQRMBeDaR6mGXoeMJctQNqXyn7XZp1OsTpfnckDBMnXAEnAMhZujGscHaFpdRHrUSFBnWxbpiAy5be72HX2uGe1AC7laKCN3Xog4LqqnfhysiFvQdAvVtKpgQB6bfDrMJTMDM31gtV0mhmiwvlVtbVtJ7fbzdSY6kFKe6eFnos9L2mgzYSdLQgWLpuNqlX ",
+  "token = xoxb-jedjUS8LrUAAAAAAMft ",
+  "token = xoxb-yz3Oczcl7EAAAAAfZ7b ",
+  "token = xoxb-foivuj9j6oabcdefjxv ",
+  "token = xoxb-nJ3sJHhJI0abcdeiOiS ",
+  "token = xoxb-uNpQ0dXw3Dfedcba1k7 ",
+  "token = xoxb-rI9PbiKFpYfedcbaror ",
+  "token = xoxb-VKWRn1oZYKAAAAAAmot4Fswu5XP8fOzBzLWApAT44uDIpI9FcsTpY2f ",
+  "token = xoxb-ZrWp7WQbKFAAAAAnLk9PLXTBnjbMZdXvuguVvzQSRAC2VGIiwVu2VyF ",
+  "token = xoxb-vYG6VFWUPLabcdef3RPjDANtpSOrBEWkVRYOJoz4DT8zS62hBAVcMlG ",
+  "token = xoxb-ibqPBoZcinabcdeGEDxDjKd4dNaKlQ1qZrzi6pogef7zUPKdhSUo11V ",
+  "token = xoxb-qqr4eXkF6hfedcbaU2rDOsPjESvo3KYpGzRHz8TjfnD4MKNZ8AiEWyQ ",
+  "token = xoxb-ORpTUMqrQ7fedcbdq4tMZoVN8Pij3kNAJOZPXmRC0OlvB40VIxUflUs ",
+  "token = xoxb-vmWSnxedL5AAAAAAy5wC7Jq0qnd2gxLTwpkHWtR68kFBTZMmSDguQHrUsj4Pl34Ws4fIbV4KiU2PqMPhjnfcoDmNpj2C8uCIG8qR6PdzbznmB4yUs6E ",
+  "token = xoxb-Ock39pWAxAAAAAAtjS7ofOH8jkoYlInS30TLzyjfgUJv8jdNhXTnkFTCFBGLTcmt1l5jE3D98nftk5R1HhSxAvhNVgQjsSEleuwhYQxiTw7VpJV0URH ",
+  "token = xoxb-jFei55s96nabcdefd7JXyTFeKhHNYKcy6h87SICQaHJs4Tjzep1ztPz2MQLUyfASq9aTPbQhnRWA0ISxPEoCD7RnmVIaLEK0UgCim6L6nwKHUfv43MP ",
+  "token = xoxb-1gESFRE1W8abcdeYHS0I4K7BGahyju93qZT64oNQO94xmmpepl5cm5Alep7Hn2qegy5kHl5SPqJ0a5FsFYDbPHjH7ZMVuSqHi9KDQz8MrUiSPiFI18n ",
+  "token = xoxb-sT5DPyvZ2qfedcbaVKWMBXNCoeiZXQdhdNILmzAoio7loeRDxPXljBEBr9CzVtp2TFqW0hVOZZ7l0C6ViszlAUCmaScZ1he86fg0kT3VlHMG8378uAP ",
+  "token = xoxb-ccPdb5HWM5fedcbmFpSd8whTUVkNatuGSJXD83gU4v4bQFn21PQEHJ7B0NYxGf7LuHwwtrmhq5YydsW7xO5KokHI8OXxpmiAby89hlNHqnXokWgtqqq ",
+  "token = xoxb-065373211153-lwhPROFEAnOjbiBsWhwVdHIEtmNC73-JbAXi3xMbCGNOzgHmKGb ",
+  "token = Qxoxb-077155651254-imatedK5Ky8Pplw5ZAAPkLEKBrMCC5 ",
+  "token = xoxb-194968734172-rP0u5bVBxH8WnVryA9KnW9zcIwhCBH-WJowykKChw_ "
+ ],
+ "expected_lines": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  12,
+  13,
+  14,
+  15,
+  17,
+  18,
+  20,
+  21,
+  22,
+  23,
+  24,
+  25,
+  27,
+  29,
+  31,
+  34,
+  36,
+  38,
+  39,
+  40,
+  41,
+  42,
+  43,
+  44,
+  45,
+  46,
+  47,
+  48,
+  49,
+  50,
+  51,
+  54,
+  55,
+  56,
+  57,
+  58,
+  59,
+  60,
+  62,
+  64,
+  66,
+  68,
+  70,
+  72,
+  74,
+  76,
+  85,
+  87,
+  89,
+  90,
+  91,
+  92,
+  93,
+  94,
+  95,
+  96,
+  97,
+  98
+ ],
+ "upstream_lines": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  12,
+  13,
+  14,
+  15,
+  17,
+  18,
+  20,
+  21,
+  22,
+  23,
+  24,
+  25,
+  27,
+  29,
+  31,
+  34,
+  36,
+  38,
+  39,
+  40,
+  41,
+  42,
+  43,
+  44,
+  45,
+  46,
+  47,
+  48,
+  49,
+  51,
+  56,
+  59,
+  60,
+  62,
+  64,
+  66,
+  68,
+  70,
+  72,
+  74,
+  76,
+  85,
+  87,
+  89,
+  90,
+  91,
+  92,
+  93,
+  94,
+  95,
+  96,
+  97
+ ],
+ "signature_lines": [
+  42,
+  43,
+  44,
+  45,
+  46,
+  49,
+  50,
+  54,
+  55,
+  56,
+  57,
+  58,
+  59,
+  96,
+  98
+ ],
+ "kinds": {
+  "prefix_xapp": [
+   1
+  ],
+  "prefix_xoxa": [
+   2
+  ],
+  "prefix_xoxb": [
+   3
+  ],
+  "prefix_xoxp": [
+   4
+  ],
+  "prefix_xoxr": [
+   5
+  ],
+  "prefix_xoxs": [
+   6
+  ],
+  "prefix_xoxe": [
+   7
+  ],
+  "prefix_xox1": [
+   8
+  ],
+  "prefix_xoxB": [
+   9
+  ],
+  "prefix_xap": [
+   10
+  ],
+  "body_9": [
+   11
+  ],
+  "body_10": [
+   12
+  ],
+  "body_11": [
+   13
+  ],
+  "body_100": [
+   14
+  ],
+  "body_250": [
+   15
+  ],
+  "body_251": [
+   16
+  ],
+  "after_letter": [
+   17
+  ],
+  "after_digit": [
+   18
+  ],
+  "after_underscore": [
+   19
+  ],
+  "after_dash": [
+   20
+  ],
+  "after_space": [
+   21
+  ],
+  "after_quote": [
+   22
+  ],
+  "after_equals": [
+   23
+  ],
+  "after_end_of_line": [
+   24
+  ],
+  "morpheme_15_keep": [
+   25
+  ],
+  "morpheme_15_drop": [
+   26
+  ],
+  "morpheme_40_keep": [
+   27
+  ],
+  "morpheme_40_drop": [
+   28
+  ],
+  "morpheme_70_keep": [
+   29
+  ],
+  "morpheme_70_drop": [
+   30
+  ],
+  "morpheme_140_keep": [
+   31
+  ],
+  "morpheme_140_drop": [
+   32
+  ],
+  "run_ascending_limit": [
+   33
+  ],
+  "run_ascending_below": [
+   34
+  ],
+  "run_equal_limit": [
+   35
+  ],
+  "run_equal_below": [
+   36
+  ],
+  "stripped_14": [
+   37
+  ],
+  "stripped_15": [
+   38
+  ],
+  "stripped_16": [
+   39
+  ],
+  "long_line_5000": [
+   40
+  ],
+  "long_line_7900": [
+   41
+  ],
+  "two_values_signature_first": [
+   42
+  ],
+  "two_values_plain_first": [
+   43
+  ],
+  "sig_shape_plain": [
+   44
+  ],
+  "sig_shape_min": [
+   45
+  ],
+  "sig_shape_max": [
+   46
+  ],
+  "sig_short_digits": [
+   47
+  ],
+  "sig_short_body": [
+   48
+  ],
+  "sig_kept_by_upstream": [
+   49
+  ],
+  "sig_dropped_by_upstream": [
+   50
+  ],
+  "plain_kept_by_upstream": [
+   51
+  ],
+  "plain_dropped_by_upstream": [
+   52
+  ],
+  "no_prefix": [
+   53
+  ],
+  "indent4_signature": [
+   54
+  ],
+  "comment_hash_signature": [
+   55
+  ],
+  "comment_hashes_plain_then_signature": [
+   56
+  ],
+  "tab_indent_signature": [
+   57
+  ],
+  "tab_comment_hash_signature": [
+   58
+  ],
+  "tab_comment_hashes_plain_then_signature": [
+   59
+  ],
+  "morpheme_16_keep": [
+   60
+  ],
+  "morpheme_16_drop": [
+   61
+  ],
+  "morpheme_31_keep": [
+   62
+  ],
+  "morpheme_31_drop": [
+   63
+  ],
+  "morpheme_32_keep": [
+   64
+  ],
+  "morpheme_32_drop": [
+   65
+  ],
+  "morpheme_63_keep": [
+   66
+  ],
+  "morpheme_63_drop": [
+   67
+  ],
+  "morpheme_64_keep": [
+   68
+  ],
+  "morpheme_64_drop": [
+   69
+  ],
+  "morpheme_127_keep": [
+   70
+  ],
+  "morpheme_127_drop": [
+   71
+  ],
+  "morpheme_128_keep": [
+   72
+  ],
+  "morpheme_128_drop": [
+   73
+  ],
+  "morpheme_255_keep": [
+   74
+  ],
+  "morpheme_255_drop": [
+   75
+  ],
+  "body_250_passes_filters": [
+   76
+  ],
+  "body_251_passes_filters": [
+   77
+  ],
+  "run_len24_equal_limit": [
+   78
+  ],
+  "run_len24_equal_below": [
+   79
+  ],
+  "run_len24_ascending_limit": [
+   80
+  ],
+  "run_len24_ascending_below": [
+   81
+  ],
+  "run_len24_descending_limit": [
+   82
+  ],
+  "run_len24_descending_below": [
+   83
+  ],
+  "run_len60_equal_limit": [
+   84
+  ],
+  "run_len60_equal_below": [
+   85
+  ],
+  "run_len60_ascending_limit": [
+   86
+  ],
+  "run_len60_ascending_below": [
+   87
+  ],
+  "run_len60_descending_limit": [
+   88
+  ],
+  "run_len60_descending_below": [
+   89
+  ],
+  "run_len120_equal_limit": [
+   90
+  ],
+  "run_len120_equal_below": [
+   91
+  ],
+  "run_len120_ascending_limit": [
+   92
+  ],
+  "run_len120_ascending_below": [
+   93
+  ],
+  "run_len120_descending_limit": [
+   94
+  ],
+  "run_len120_descending_below": [
+   95
+  ],
+  "sig_inner_dash_tail": [
+   96
+  ],
+  "word_char_before_xoxb": [
+   97
+  ],
+  "sig_followed_by_underscore": [
+   98
+  ]
+ }
+}

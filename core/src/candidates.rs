@@ -5,7 +5,8 @@
 //! `patterns()` lists every pattern by its Python name; a test compares the two lists.
 //!
 //! Python writes a few rules with a one-character lookbehind or lookahead, which the regex crate does not support.
-//! [`Bounded`] checks those characters around each match instead, and `userinfo_key` scans for its `@` by hand.
+//! [`Bounded`] checks a one-character look-behind class before each match and runs a trailing look-ahead class as a
+//! consuming tail, and `userinfo_key` scans for its `@` by hand.
 
 use regex::Regex;
 
@@ -72,14 +73,16 @@ pub(crate) fn patterns() -> Vec<(&'static str, String)> {
 
 /// A Python pattern of the form `(?<![C])BODY` or `(?<![C])BODY(?![D])`, with optional leading flags.
 ///
-/// A match of BODY counts when the character before it is not in C and the one after it is not in D. Checking the
-/// lookahead after the greedy match equals Python's backtracking only when no shorter match could pass it; that
-/// holds for the two patterns that use one (TELEGRAM_BOT_TOKEN has a fixed shape, and HEX_SECRET matches a whole
-/// run of hex digits), and the parity tests cover both.
+/// Python's `re` returns, at each start, the first match in backtracking order, so the trailing look-ahead is part of
+/// the search. It is compiled as a consuming tail `(?:[^D]|\z)` after BODY, so a failed look-ahead makes the engine
+/// try the other alternatives and shorter repetitions, as Python does. The tail's character is not part of BODY:
+/// the next search starts at the end of BODY, so that character can begin the next match. The look-behind depends
+/// only on the start of the match and is checked after the search.
 pub(crate) struct Bounded {
     behind: Option<Regex>,
     body: Regex,
-    ahead: Option<Regex>,
+    search: Regex,
+    tail: Option<usize>,
 }
 
 impl Bounded {
@@ -89,23 +92,39 @@ impl Bounded {
         } else {
             ""
         };
-        let mut body = &python[flags.len()..];
+        let mut source = &python[flags.len()..];
         let class = |text: &str| Regex::new(&format!("{flags}^{text}$"));
         let mut behind = None;
-        if let Some(rest) = body.strip_prefix("(?<!") {
+        if let Some(rest) = source.strip_prefix("(?<!") {
             let end = rest.find("])").map_or(0, |index| index + 1);
             behind = Some(class(&rest[..end])?);
-            body = &rest[end + 1..];
+            source = &rest[end + 1..];
         }
-        let mut ahead = None;
-        if let (true, Some(start)) = (body.ends_with("])"), body.rfind("(?![")) {
-            ahead = Some(class(&body[start + 3..body.len() - 1])?);
-            body = &body[..start];
+        let mut complement = None;
+        if let (true, Some(start)) = (source.ends_with("])"), source.rfind("(?![")) {
+            let class_text = &source[start + 3..source.len() - 1];
+            if !class_text.starts_with('[') || class_text.starts_with("[^") {
+                return Err(regex::Error::Syntax(
+                    "a trailing look-ahead class must start with [ and not with [^".to_owned(),
+                ));
+            }
+            complement = Some(format!("[^{}", &class_text[1..]));
+            source = &source[..start];
         }
+        let body = Regex::new(&format!("{flags}{source}"))?;
+        let (search, tail) = match complement {
+            Some(complement) => {
+                let tail = body.captures_len();
+                let search = Regex::new(&format!("{flags}(?:{source})((?:{complement}|\\z))"))?;
+                (search, Some(tail))
+            }
+            None => (body.clone(), None),
+        };
         Ok(Self {
             behind,
-            body: Regex::new(&format!("{flags}{body}"))?,
-            ahead,
+            body,
+            search,
+            tail,
         })
     }
 
@@ -116,18 +135,35 @@ impl Bounded {
 
     /// Byte spans of capture group `group` for each match, like Python's `finditer`.
     pub(crate) fn spans(&self, text: &str, group: usize) -> Vec<(usize, usize)> {
+        self.spans_checked(text, group, |_| true)
+    }
+
+    /// As `spans`, and a match is also kept only if `accept` holds for its captures. A match that `accept` refuses
+    /// is discarded and the search resumes one character after its start, as for a failed look-behind.
+    pub(crate) fn spans_checked(
+        &self,
+        text: &str,
+        group: usize,
+        accept: impl Fn(&regex::Captures) -> bool,
+    ) -> Vec<(usize, usize)> {
         let mut out = Vec::new();
         let mut at = 0;
         while at <= text.len() {
-            let Some(captures) = self.body.captures_at(text, at) else {
+            let Some(captures) = self.search.captures_at(text, at) else {
                 break;
             };
             let whole = captures.get(0).expect("group 0 always matches");
-            if self.allows(text, whole.start(), whole.end()) {
-                if let Some(span) = captures.get(group) {
+            if self.allows(text, whole.start()) && accept(&captures) {
+                let body_end = self
+                    .tail
+                    .and_then(|index| captures.get(index))
+                    .map_or(whole.end(), |tail| tail.start());
+                if group == 0 {
+                    out.push((whole.start(), body_end)); // group 0 is BODY: the tail's character is not part of it
+                } else if let Some(span) = captures.get(group) {
                     out.push((span.start(), span.end()));
                 }
-                at = whole.end().max(next_char(text, whole.start()));
+                at = body_end.max(next_char(text, whole.start()));
             } else {
                 at = next_char(text, whole.start());
             }
@@ -135,13 +171,11 @@ impl Bounded {
         out
     }
 
-    fn allows(&self, text: &str, start: usize, end: usize) -> bool {
-        let outside = |check: &Option<Regex>, character: Option<char>| match (check, character) {
+    fn allows(&self, text: &str, start: usize) -> bool {
+        match (&self.behind, text[..start].chars().next_back()) {
             (Some(class), Some(character)) => !class.is_match(character.encode_utf8(&mut [0; 4])),
             _ => true,
-        };
-        outside(&self.behind, text[..start].chars().next_back())
-            && outside(&self.ahead, text[end..].chars().next())
+        }
     }
 }
 
@@ -413,4 +447,126 @@ fn password_shaped(value: &str) -> bool {
 /// Python's `str.isdigit` for ASCII; the nearest Unicode test otherwise.
 fn is_digit(c: char) -> bool {
     c.is_ascii_digit() || (!c.is_ascii() && c.is_numeric())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Bounded;
+
+    /// The text of group `group` for each span that `Bounded` reports.
+    fn values<'a>(python: &str, text: &'a str, group: usize) -> Vec<&'a str> {
+        let pattern = Bounded::new(python).expect("the test pattern compiles");
+        pattern
+            .spans(text, group)
+            .into_iter()
+            .map(|(start, end)| &text[start..end])
+            .collect()
+    }
+
+    const LEADING_ALTERNATION: &str = r"(?:^|[^0-9A-Za-z]|%[0-9A-F]{2})(?P<v>(AC|CA)[0-9A-F]{4})(?![0-9A-Za-z])";
+
+    #[test]
+    fn a_failed_look_ahead_backtracks_into_a_leading_alternative() {
+        // python3 -c "import re;print([m.group('v') for m in re.finditer(r'(?:^|[^0-9A-Za-z]|%[0-9A-F]{2})(?P<v>(AC|CA)[0-9A-F]{4})(?![0-9A-Za-z])', '%ACCA1234 ')])"
+        // -> ['CA1234']
+        assert_eq!(values(LEADING_ALTERNATION, "%ACCA1234 ", 1), ["CA1234"]);
+    }
+
+    #[test]
+    fn a_leading_alternative_that_passes_the_look_ahead_is_reported() {
+        // The same pattern on '%ACCA12 ': the first reading ('%' then 'AC' then 'CA12') ends before a space.
+        // python3 -c "import re;print([m.group('v') for m in re.finditer(r'(?:^|[^0-9A-Za-z]|%[0-9A-F]{2})(?P<v>(AC|CA)[0-9A-F]{4})(?![0-9A-Za-z])', '%ACCA12 ')])"
+        // -> ['ACCA12']
+        assert_eq!(values(LEADING_ALTERNATION, "%ACCA12 ", 1), ["ACCA12"]);
+    }
+
+    #[test]
+    fn two_values_separated_by_one_space_are_both_reported() {
+        // python3 -c "import re;print([m.group('v') for m in re.finditer(r'(?:^|[^0-9A-Za-z]|%[0-9A-F]{2})(?P<v>(AC|CA)[0-9A-F]{4})(?![0-9A-Za-z])', ' AC1234 CA5678')])"
+        // -> ['AC1234', 'CA5678']
+        assert_eq!(values(LEADING_ALTERNATION, " AC1234 CA5678", 1), ["AC1234", "CA5678"]);
+    }
+
+    const SHORTER_REPETITION: &str = r"(?P<v>ab[a-z0-9]{2,4})(?![a-z])";
+
+    #[test]
+    fn a_failed_look_ahead_backtracks_into_a_shorter_repetition() {
+        // python3 -c "import re;print([m.group('v') for m in re.finditer(r'(?P<v>ab[a-z0-9]{2,4})(?![a-z])', 'abcd12x')])"
+        // -> ['abcd1']
+        assert_eq!(values(SHORTER_REPETITION, "abcd12x", 1), ["abcd1"]);
+    }
+
+    #[test]
+    fn no_repetition_length_passes_the_look_ahead() {
+        // python3 -c "import re;print([m.group('v') for m in re.finditer(r'(?P<v>ab[a-z0-9]{2,4})(?![a-z])', 'abcdefgh ')])"
+        // -> []
+        assert!(values(SHORTER_REPETITION, "abcdefgh ", 1).is_empty());
+    }
+
+    #[test]
+    fn the_longest_repetition_passes_when_it_is_followed_by_a_space() {
+        // python3 -c "import re;print([m.group('v') for m in re.finditer(r'(?P<v>ab[a-z0-9]{2,4})(?![a-z])', 'abcdef ')])"
+        // -> ['abcdef']
+        assert_eq!(values(SHORTER_REPETITION, "abcdef ", 1), ["abcdef"]);
+    }
+
+    #[test]
+    fn a_character_consumed_by_one_match_can_start_the_next() {
+        // python3 -c "import re;print([m.group('v') for m in re.finditer(r'(?:^|[^0-9A-Za-z])(?P<v>K[0-9]{3})(?![0-9A-Za-z])', 'K123 K456/K789')])"
+        // -> ['K123', 'K456', 'K789']
+        let python = r"(?:^|[^0-9A-Za-z])(?P<v>K[0-9]{3})(?![0-9A-Za-z])";
+        assert_eq!(values(python, "K123 K456/K789", 1), ["K123", "K456", "K789"]);
+    }
+
+    #[test]
+    fn a_look_ahead_at_the_end_of_the_text_passes() {
+        // python3 -c "import re;print([m.group('v') for m in re.finditer(r'(?P<v>K[0-9]{3})(?![0-9A-Za-z])', 'x K123')])"
+        // -> ['K123']
+        let python = r"(?P<v>K[0-9]{3})(?![0-9A-Za-z])";
+        assert_eq!(values(python, "x K123", 1), ["K123"]);
+    }
+
+    #[test]
+    fn a_non_ascii_character_after_the_value_passes_the_look_ahead() {
+        // python3 -c "import re;print([m.group('v') for m in re.finditer(r'(?P<v>K[0-9]{3})(?![0-9A-Za-z])', 'K123é K124 K125')])"
+        // -> ['K123', 'K124', 'K125']
+        let python = r"(?P<v>K[0-9]{3})(?![0-9A-Za-z])";
+        assert_eq!(values(python, "K123é K124 K125", 1), ["K123", "K124", "K125"]);
+    }
+
+    #[test]
+    fn group_0_is_the_body_without_the_character_after_it() {
+        // python3 -c "import re;print([m.group(0) for m in re.finditer(r'K[0-9]{3}(?![0-9A-Za-z])', 'K123/K456 K7890 K789')])"
+        // -> ['K123', 'K456', 'K789']
+        let python = r"K[0-9]{3}(?![0-9A-Za-z])";
+        assert_eq!(values(python, "K123/K456 K7890 K789", 0), ["K123", "K456", "K789"]);
+    }
+
+    #[test]
+    fn a_trailing_look_ahead_class_that_starts_with_a_caret_is_refused() {
+        assert!(Bounded::new(r"(?P<v>K[0-9]{3})(?![^0-9])").is_err());
+    }
+
+    #[test]
+    fn a_failed_look_ahead_backs_off_to_just_before_an_equals_sign() {
+        // The brief's example 'abcd=efgh ' gives no match in Python (every shorter end is followed by a letter), so
+        // this probe uses 'abxyz=pqrs ': the greedy run 'xyz=pq' fails, and 'xyz' ends before '='.
+        // python3 -c "import re;print([(m.group('v'), m.start('v'), m.end('v')) for m in re.finditer(r'(?P<v>ab[=a-z]{3,6})(?![a-z])', 'abxyz=pqrs ')])"
+        // -> [('abxyz', 0, 5)]
+        let python = r"(?P<v>ab[=a-z]{3,6})(?![a-z])";
+        assert_eq!(values(python, "abxyz=pqrs ", 1), ["abxyz"]);
+    }
+
+    #[test]
+    fn a_look_behind_class_and_a_look_ahead_class_apply_together() {
+        // python3 -c "import re;print([m.group(0) for m in re.finditer(r'(?<![a-z])K[0-9]{3}(?![0-9])', 'aK123 K456/K789')])"
+        // -> ['K456', 'K789']
+        let python = r"(?<![a-z])K[0-9]{3}(?![0-9])";
+        assert_eq!(values(python, "aK123 K456/K789", 0), ["K456", "K789"]);
+    }
+
+    #[test]
+    fn a_trailing_look_ahead_that_is_not_a_class_is_refused() {
+        assert!(Bounded::new(r"K[0-9]{3}(?!=)").is_err());
+    }
 }

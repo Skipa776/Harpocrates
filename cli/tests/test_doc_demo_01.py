@@ -7,9 +7,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 TAPES = sorted((ROOT / "docs" / "tapes").glob("*.tape"))
-README = (ROOT / "README.md").read_text(encoding="utf-8")
+SHOWCASE = (ROOT / "docs" / "demos.md").read_text(encoding="utf-8")
 WORKFLOW = ROOT / ".github" / "workflows" / "docs-demos.yml"
-GIF_LINK = re.compile(r"docs/assets/(demo-[\w-]+\.gif)")
+GIF_LINK = re.compile(r"assets/(demo-[\w-]+\.gif)")
 
 # Strings a tape must never contain: real home paths, state-writing commands, and flags that print full secrets.
 FORBIDDEN = ("~", "/Users/", "$HOME/.", ".ssh", ".aws", "harpo install", "harpo uninstall", "harpo allow",
@@ -38,8 +38,8 @@ def test_doc_demo_01_scanner_scene_numbers_match_the_measurement() -> None:
     result = json.loads(path.read_text(encoding="utf-8"))
     totals = result["totals"]
     assert totals["canaries"] == 15
-    assert f"{totals['harpo_found']} of {totals['canaries']}" in README
-    assert f"{totals['gitleaks_found']} of {totals['canaries']}" in README
+    assert f"{totals['harpo_found']} of {totals['canaries']}" in SHOWCASE
+    assert f"{totals['gitleaks_found']} of {totals['canaries']}" in SHOWCASE
     caption = (ROOT / "docs" / "tapes" / "scan.tape").read_text(encoding="utf-8")
     assert f"harpo found {totals['harpo_found']} of 15 canaries, gitleaks {totals['gitleaks_found']} of 15" in caption
     manifest_free = path.read_text(encoding="utf-8")
@@ -56,7 +56,7 @@ def test_doc_demo_01_ci_job_renders_every_tape() -> None:
     assert "upload-artifact" in workflow
     for tape in TAPES:
         assert f"docs/tapes/{tape.name}" in workflow, f"{tape.name} is not rendered in CI"
-    gifs = set(GIF_LINK.findall(README))
+    gifs = set(GIF_LINK.findall(SHOWCASE))
     assert gifs == {"demo-scan.gif", "demo-safe-read.gif"}
     for gif in gifs:
         tape = ROOT / "docs" / "tapes" / (gif.removeprefix("demo-").removesuffix(".gif") + ".tape")

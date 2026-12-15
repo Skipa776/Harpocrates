@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import json
 import subprocess
 import sys
@@ -94,7 +95,10 @@ def harpo(tw: iso.Throwaway, args: list[str], mock_url: str) -> subprocess.Compl
     Output: The CompletedProcess, with stdout and stderr as text.
     """
     iso.assert_outside_real_home(tw.home)
-    env = iso.clean_env(tw, "http://127.0.0.1:1", {"HARPO_E2E_UPSTREAM": mock_url})
+    extra = {"HARPO_E2E_UPSTREAM": mock_url}
+    if os.environ.get("HARPO_E2E_MODEL"):
+        extra["HARPO_TEXT_MODEL_DIR"] = os.environ["HARPO_E2E_MODEL"]
+    env = iso.clean_env(tw, "http://127.0.0.1:1", extra)
     argv = [sys.executable, "-I", "-c", iso.BOOT, str(tw.home), str(iso.write_wrapper(tw)), "Harpocrates.cli", *args]
     return subprocess.run(argv, cwd=tw.repo, env=env, capture_output=True, text=True, timeout=HARPO_TIMEOUT,
                           stdin=subprocess.DEVNULL, check=False)

@@ -46,6 +46,7 @@ import {
   uniqueQuestion,
 } from './parse'
 import type { CallLine, ParsedAsk } from './parse'
+import { registerGuard } from './guard'
 import { HINT, NOTE, SUBAGENT, SUBTITLE, TITLE, buildCard } from './layout'
 
 type Pending = {
@@ -73,7 +74,7 @@ function askedQuestion(questions: readonly unknown[]): AskedQuestion | undefined
 
 const DESCRIPTIONS: Readonly<Record<string, string>> = {
   [KEEP_PROTECTED]: 'Claude keeps using safe_read; the file stays unedited',
-  [ALLOW_EDITS]: 'Built-in Read and Edit of this file, until the session ends',
+  [ALLOW_EDITS]: 'Built-in Read and Edit of this file this session; recognized secrets stay hidden',
 }
 
 const withDescription = (option: unknown): unknown => {
@@ -248,6 +249,8 @@ const runCommand: Hook<'command.run'> = async ($, e) => {
 }
 
 export const register: Register = on => {
+  registerGuard(on)
+
   on('session.start', async ($, e, next) => {
     try {
       await $.command.register({

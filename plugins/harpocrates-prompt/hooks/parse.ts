@@ -95,7 +95,7 @@ const baseName = (path: string): string => truncateLeft(path.split(/[\\/]/).pop(
 
 /** One line naming the file. */
 export const questionFor = (ask: ParsedAsk): string =>
-  `Allow Claude to edit ${baseName(ask.path)} without secret protection?`
+  `Allow Claude to edit ${baseName(ask.path)}, which holds secrets?`
 
 /** `question`, or `question (2)`, `(3)`... for the first one `taken` does not hold. */
 export function uniqueQuestion(question: string, taken: (q: string) => boolean): string {

@@ -176,7 +176,8 @@ def test_fr_install_01_claude_re_registers_a_stale_mcp_server(home: Path, fake_c
     (home.parent / "claude.state.harpo").write_text("mcp add --scope user harpo -- /old/python -m x\n")
     install.install_harnesses(["claude-code"])
     seen = calls(fake_claude)
-    assert seen == ["mcp get harpocrates", "mcp get harpo", "mcp remove --scope user harpo", ADD_LINE]
+    # --version first: the installer reads it to decide whether the hook entry may carry onFailure (2.1.295 or later)
+    assert seen == ["--version", "mcp get harpocrates", "mcp get harpo", "mcp remove --scope user harpo", ADD_LINE]
 
 
 def test_fr_install_01_claude_missing_prints_the_command_and_still_writes_settings(home: Path) -> None:

@@ -62,5 +62,6 @@ The earlier `positive_holdout_v4.jsonl` (300 records, about 37% mislabeled) is r
 - **Provenance (DATA-06):** every generated record carries `source`, `generator`, `generator_version` (currently 5), `seed`, and `repo` or `generator_model`.
 - **LLM share (DATA-08):** records whose *secret value* was written by an LLM (the old Gemma rows) are 8.6% of training positives, within the 10–20% cap. LLM-slot records are 31% of positives, but there the LLM wrote only the surrounding code; every value comes from the deterministic generators, so labels are correct by construction.
 - **No external real-world test set.** SecretBench access was not available; the benchmark is synthetic (LLM-written code, generated values).
+- **CredData evaluation (2026-11-09).** On a credential-only CredData test split held out by repository, the shipped model found 18.1% of true credentials at 61.1% precision with the commit threshold. A retrained candidate did not meet the release target and was not shipped. CredData had been inspected before, so this is a development evaluation, not an untouched benchmark. See [the report](research/xgboost-retraining-20261109.md).
 - **Label noise:** the review queues (`data/eval/*_review_queue.jsonl`) have not been manually reviewed (DATA-05's ≥500-sample review was not done).
 - **Unpublished:** the benchmark and test files are not published yet.

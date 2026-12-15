@@ -1,8 +1,8 @@
-# Harpocrates (Harpo)
+# Harpo
 
 Harpo is a local secrets scanner and a set of redaction tools for AI coding agents. It combines signature rules, entropy/context candidates and a bundled ONNX classifier. Its read tools replace detected values with placeholders; an optional localhost gate scans supported provider-bound requests.
 
-This checkout declares version **1.4.1**. Detection can miss secrets and report false alarms. Harpo is not a sandbox, and has not had an independent security audit.
+This checkout declares version **1.5.0**. Detection can miss secrets and report false alarms. Harpo is not a sandbox, and has not had an independent security audit.
 
 ## Install and scan
 
@@ -16,9 +16,11 @@ harpo scan ./my_project --fail-on high
 harpo scan ./my_project --history
 ```
 
-Filesystem scanning and Git history scanning are separate modes. The scanner uses the model locally; a model-load failure is an error, not a successful regex-only scan. An optional Rust backend accelerates the rules; ML verification still runs in Python. See [setup](docs/setup.md) for installation and engine details.
+Filesystem scanning and Git history scanning are separate modes. The scanner uses the model locally; a model-load failure is an error, not a successful regex-only scan. An optional Rust backend accelerates the older rules; ML verification still runs in Python. The follow-up explicit-password policy applies to protected reads and egress; ordinary commit scanning keeps its original detection policy. See [setup](docs/setup.md) for installation and engine details.
 
 The scan exit codes are `0` for no findings at the selected severity, `1` for threshold findings and `2` for handled errors. `--fail-on none` disables finding-based failure. CLI reports mask values but can retain prefixes and suffixes; review reports before sharing them.
+
+[Historical synthetic CLI walkthroughs](docs/demos.md) illustrate scanning and protected reads; they are separate from the full-corpus benchmark.
 
 ## Agent integration
 
@@ -40,25 +42,29 @@ Hook coverage is limited: shell parsing is best effort and scripts or Git-output
 - **Claude prompt plugin:** the optional `harpocrates-prompt` plugin presents edit-permission cards and `/harpo` allowlist controls. It depends on the CLI hook; it is not a standalone scanner. [Plugin installation and behavior](plugins/harpocrates-prompt/README.md).
 - **Egress gate:** scans supported Anthropic Messages and OpenAI Responses routes, rewriting detected secrets or blocking requests it cannot handle. See [transport limits](docs/gate-transport.md). This is not coverage for arbitrary network traffic or every agent endpoint.
 
+The following development command requires this source checkout; it is separate from the measured 1.4.1 baseline. It opts into Claude's native session/prompt-persistence controls:
+
+```bash
+harpo private-claude -p 'Inspect the project using safe_read'
+```
+
+This development command supplies the protection hook for that invocation and retains normal tool permissions. Detected literal secrets in Bash commands are refused before approval; use named references instead. Protected reads and egress handle explicit password assignments conservatively, including weak/default-looking literals; the commit scanner is unchanged. Private mode does not erase old transcripts, suppress terminal output or prevent external logging. The egress gate remains a separate control. [Testing status and limits](docs/testing-handoff-20261108.md).
+
 ![CLI detection architecture](docs/blog/assets/cli.svg)
 
 [Interactive CLI diagram](docs/diagrams/cli-reviewed.html) · [Claude integration diagram](docs/diagrams/claude-integration-reviewed.html) · [Diagram provenance](docs/diagrams/README.md)
 
 ## Benchmark and evidence status
 
-**No new CredData accuracy or speed comparison has been measured.** The current environment cannot resolve GitHub/PyPI and lacks the comparison tools, pip bootstrap and ML runtime. The checkout's `model.onnx` is also a Git LFS pointer, not materialized weights; source installs require Git LFS retrieval and hash verification before scanning. No ranking against TruffleHog, Gitleaks, CredSweeper or detect-secrets is claimed.
+**Measured comparison:** all five pinned scanners completed three sequential passes on the full 337-repository CredData reconstruction. The [report and figures](docs/blog/comparison-20261108/index.html) use custom annotated-interval scoring and default traversal that was not harmonized. See [exact results](bench/results/creddata-comparison-20261108/summary.json) and [frozen provenance](bench/results/creddata-comparison-provenance-20261108/preregistered-run.json). These are corpus/default observations, not universal accuracy or equivalent runtime-guard measurements.
 
-The [benchmark protocol and run instructions](docs/benchmark.md) define a common, full-file input and a custom annotated-interval scoring rule. The new [runner](bench/creddata_benchmark.py) has synthetic scoring tests; its five real CLI adapters and traversal coverage still need live validation. [Machine-readable preflight](bench/results/creddata-preflight-final-20261108/summary.json).
+**Password-retention baseline:** both SDK approval and native terminal approval saved a generated database password unredacted in command allow rules. In the gated native terminal case, the full transcript and next provider request retained it too. The earlier nested-directory settings check was wrong. The controlled Harpo read also missed that password. [Correction and artifacts](docs/blog/comparison-20261108/README.md). No automatic saved-rule scrubber is established.
 
-Locally verified: seven assertions on **one generated GitHub-shaped token** exercised the production read function, request scan step and header builder. The value became a placeholder; duplicate JSON keys and a secret in a non-credential header were blocked. An ambiguous candidate requiring unavailable ML produced `HARPO-BLOCK-SCAN-ERROR`. These checks establish neither general detection accuracy nor receipt by a real provider. [Saved evidence and exact request bodies](bench/results/publication-final-20261108/summary.json).
+The [benchmark protocol](docs/benchmark.md) documents custom scoring, timing and coverage limits. All five CLI adapters passed a live generated-fixture check before the corpus run. Harpo dependencies and exact pinned ONNX weights were installed project-locally.
 
-```bash
-python3 -m unittest discover -s bench/tests -v
-python3 bench/creddata_benchmark.py --check --out bench/results/my-preflight
-python3 bench/publication_evidence.py --out bench/results/my-synthetic-run
-```
+The follow-up adds a generated-database-password regression and opt-in private session controls. These are development changes with unchanged model weights and thresholds, not a new trained model. [Follow-up checks](bench/results/improvement-validation-20261108/privacy-regressions.json) · [Model improvement plan](docs/research/model-and-history-improvement-plan.md).
 
-Each output directory must be new. Earlier generated-data accuracy figures are documented in [data provenance](docs/data.md) and the [detector report](docs/detector-report.md); they are not a reproduced CredData head-to-head result.
+A later retraining experiment added CredData training repositories and scored a candidate once on held-out CredData repositories, counting credentials only. At the CLI threshold the shipped model found 18.1% of test credentials at 61.1% precision; the candidate found 21.7% at 74.5% and lost recall on the original test sets. It missed the release target of 95% recall at 90% precision, so the shipped model is unchanged. [Report](docs/research/xgboost-retraining-20261109.md) · [results](bench/results/training-20261109/locked-test/test-evaluation.json).
 
 ## Limits that matter
 
@@ -66,8 +72,12 @@ Provider authentication headers are forwarded intentionally. The gate also exemp
 
 The gate does not protect an unrelated `curl`, connector, transcript upload or other connection that bypasses its configured API URL. Supported transports, detection failures and unsupported media need separate assessment. Read the [threat model](docs/threat-model.md) before relying on it.
 
-The [HTML/CSS article](docs/blog/index.html) explains the boundaries, synthetic checks and planned comparison. It is an evidence draft while CredData measurements and Claude preview/transcript tests remain pending. [Outside-VM LM Studio capture procedure](docs/lm-studio-evidence.md).
+The [HTML/CSS article](docs/blog/index.html) includes measured comparisons, controlled Claude receiver/transcript evidence and the corrected saved-password finding. The article separates frozen measurements from the development follow-up and documents remaining GUI, history, shell and traversal limits. [Outside-VM LM Studio capture procedure](docs/lm-studio-evidence.md).
 
 ## License
 
 [MIT](LICENSE). CredData source files retain their original project licenses and are not redistributed here.
+
+## Renamed from Harpocrates
+
+The package is `harpo-scan`; the commands are `harpo` and `harpo-mcp`. The MCP server uses `id: harpo`, and state lives in `~/.harpo`. Re-run `harpo install` to update an older agent integration. The old command names remain deprecated aliases during the documented migration period.

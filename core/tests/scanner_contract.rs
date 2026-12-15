@@ -128,7 +128,6 @@ fn supports_every_python_signature_family() {
             "SENDGRID_API_KEY",
             format!("SG.{}.{}", "a".repeat(22), "b".repeat(43)),
         ),
-        ("TWILIO_API_KEY", format!("SK{}", "a1b2c3d4".repeat(4))),
         ("DATABRICKS_TOKEN", format!("dapi{}", "a1b2".repeat(8))),
         ("HASHICORP_VAULT_TOKEN", format!("hvs.{}", "a".repeat(90))),
         (

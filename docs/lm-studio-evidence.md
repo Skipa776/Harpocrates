@@ -1,6 +1,8 @@
+> Current follow-up: the [five-scanner comparison](blog/comparison-20261108/index.html) and [database-password retention finding](blog/comparison-20261108/PASSWORD-RETENTION.md) are now measured and saved. The generated database password survived native standing approval, the full transcript and a request through the gate. The earlier no-settings-file claim was incorrect. The local-model known-format example below does not establish protection for every password.
+
 # Collect LM Studio evidence outside the VM
 
-This procedure is for the user's own machine. No LM Studio evidence has been collected for this task. It is a proposed experiment, not a passing test.
+This procedure is for the user's own machine. Actual local-model evidence is now saved in [bench/results/local-model-20261108](../bench/results/local-model-20261108/summary.json), alongside [controlled Claude Code receiver/transcript cases](blog/evidence-20261108/index.html). The original protocol below remains useful for the still-open GUI, environment-use and startup-file cases. The scripted Claude receiver does not perform Claude model inference.
 
 ## Keep the observations separate
 

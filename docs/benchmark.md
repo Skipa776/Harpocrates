@@ -1,25 +1,33 @@
-# CredData benchmark protocol and current evidence
+# CredData benchmark protocol and measured evidence
 
-Status, 2026-11-08: **preflight only; the comparative benchmark has not run**. All five scanner entries are `not_run`, not zero detections. No detector, rule, model or threshold change is part of this work.
+Status, November 8, 2026: **five pinned scanners measured, three passes each**. The full pinned reconstruction completed for all 337 source repositories. No detector, rule, model or threshold was changed to improve the measured scores.
 
-## Observed blockers
+[Readable report and figures](blog/comparison-20261108/index.html) · [Measured JSON](../bench/results/creddata-comparison-20261108/summary.json) · [Independent recomputation](../bench/results/creddata-comparison-20261108/independent-verification.json) · [Frozen provenance](../bench/results/creddata-comparison-provenance-20261108/preregistered-run.json)
 
-On Python 3.12.3, a four-CPU aarch64 Linux VM:
+| Scanner | Precision¹ | Recall¹ | F1¹ | Median seconds² | Unjudged locations |
+|---|---|---|---|---|---|
+| Harpo | 82.36% | 12.50% | 21.71% | 554.123 | 4898 |
+| Gitleaks | 86.07% | 45.76% | 59.75% | 16.748 | 244 |
+| TruffleHog | 59.25% | 2.16% | 4.17% | 74.872 | 200 |
+| CredSweeper | 99.21% | 99.02% | 99.12% | 662.436 | 0 |
+| detect-secrets | 49.55% | 25.31% | 33.50% | 1088.318 | 7068 |
 
-| Command or check | Actual outcome |
-| --- | --- |
-| `curl --disable -I -L --max-time 5 https://pypi.org/simple/pip/` | Exit 6: could not resolve pypi.org; captured output linked below |
-| `curl --disable -I -L --max-time 5 https://github.com/Samsung/CredData` | Exit 6: could not resolve github.com; captured output linked below |
-| `python3 -m ensurepip --version` | Exit 1: no ensurepip module; captured output linked below |
-| `python3 -m venv .venv` | Earlier coordinator observation, exit 1; original raw output not retained. Incomplete ignored environment left in place |
-| Tool/dependency inventory | No comparator executables; typer, NumPy and ONNX Runtime unavailable |
-| Local HTTP receiver attempt | `PermissionError: [Errno 1] Operation not permitted` creating a socket; no request sent |
-| Claude worker `pwd` | Delegated-worker report: sandbox setup failed before execution; not an independently captured command |
-| ONNX artifact | Git LFS pointer text, not materialized weights; actual weights hash is not measured |
+¹ Custom annotated-interval start-line scoring: T positive, F/X negative; unannotated findings are unjudged. This is not official CredData token/span scoring or repository-wide accuracy. Defaults and semantic traversal were not harmonized. CredSweeper has a documented development/evaluation relationship with CredData; training overlap was not independently ruled out. ² Three sequential startup-inclusive runs, no warmup or cache flush; median and observed range, not p95. Harpo used the unchanged Python engine and commit profile, not the separate read/gate profile.
 
-Web research tools can retrieve documentation, but that does not supply runnable packages or reconstructed files to this filesystem. No privileges, firewall rules or global permissions were changed to work around the restrictions.
+The intended corpus has 11,565 files and 1,019,491,443 bytes, 64,797 unique annotated intervals and 15,280 positive intervals. Harpo reported 10,880 scanned files per pass. Default traversal has not been harmonized or certified equal. Category scores, X-only-label sensitivity, TP/FP/FN, unjudged locations, three individual time/RSS samples and exact commands are in the JSON. Raw reports with corpus values remain in ignored VM work; published findings contain only relative paths and line numbers.
 
-The [environment capture](../bench/results/environment-capture-20261108/summary.json) stores the curl/ensurepip commands, exits and outputs, and attributes the historical coordinator/worker observations separately. The [latest inventory](../bench/results/creddata-preflight-final-20261108/summary.json) distinguishes the checkout-file hash from the expected LFS object hash. `weights_sha256` is null: the 2,176,160-byte weights are absent. The older preflight's `model_sha256` field hashed pointer text and must not be cited as a model fingerprint. These are availability observations, not scanner results.
+## Reproduce the pinned run
+
+The project-local toolchain is `bench/.creddata-work/comparison-tools-20261108`; Harpo uses `bench/.evidence-work/venv`. Pinned versions: Harpo 1.4.1, Gitleaks 8.30.1, TruffleHog 3.99.8, CredSweeper 1.19.6 and detect-secrets 1.5.0. The source/model/config hashes, dependency install report, binary/archive hashes, upstream metadata hashes and noise-0 reconstruction record were frozen before scoring. Upstream obfuscation seeds are derived from annotation coordinates and noise. All 337 source repos mapped; no labels or source repos were dropped.
+
+```sh
+export PATH="$PWD/bench/.creddata-work/comparison-tools-20261108/bin:$PWD/bench/.creddata-work/comparison-tools-20261108/venv/bin:$PWD/bench/.evidence-work/venv/bin:/usr/bin:/bin"
+bench/.evidence-work/venv/bin/python bench/creddata_benchmark.py \
+  --dataset bench/.creddata-work/CredData \
+  --out bench/results/creddata-new --repeats 3 --timeout 1800
+```
+
+Use a new result directory; the runner refuses overwrite. Three scans were sequential, startup-inclusive, without cache flushing or a dedicated warmup; corpus hashing preceded timing and can populate the page cache. Each tool retained its default internal parallelism. GNU time peak RSS is not summed child-process memory. Normalized findings were identical across each scanner’s three passes. The ten existing harness/publication tests passed before scanning. A separate bisect-based implementation recomputed overall/category/X-only scores and timing summaries, and rehashed the complete corpus after timing. This validates the declared scoring contract and unchanged files, not annotation correctness or semantic traversal.
 
 ## Input and scoring contract
 
@@ -37,47 +45,47 @@ The runner defines **custom annotated-interval scoring**, rather than claiming t
 
 No thresholds are selected using the scored corpus. Harpo's shipped commit profile is 0.5559 and gate profile 0.1904; the CLI's extra confidence floor is a separate check. This filesystem comparison uses the CLI's unchanged commit behavior. The gate is assessed separately.
 
-## Prepare and run in an environment with the prerequisites
 
-Keep the corpus and tool installations inside this checkout. A working Python venv/pip environment must already be available; these commands do not repair this VM's missing ensurepip.
+## Database-password and model-input evidence
 
-1. Prepare `bench/.creddata-work/CredData/` with pinned upstream source, `meta/*.csv` and fully reconstructed `data/`. Record the CredData commit and reconstruction settings in a run manifest before seeing scores.
-2. With Git LFS available, retrieve the model using `git lfs pull --include="cli/Harpocrates/ml/models/model.onnx"`. Verify the materialized file against `onnx_model_hashes.json`; a pointer or mismatch makes Harpo unavailable in the runner. Then install this checkout with `python -m pip install -e '.[mcp]'` in a project-local environment. Install pinned detect-secrets and CredSweeper packages and pinned, architecture-appropriate Gitleaks and TruffleHog binaries. Record exact releases, artifact SHA-256 values, package lock and configs before running. This task could not download or validate those pins; do not use floating `latest` for a published run.
-3. Check each installed CLI's help and JSON schema. The adapters are based on upstream documented flags but are **not live-validated** in this environment. Treat argument/schema failures as failures, never as empty findings. Disable credential verification for the obfuscated corpus (`--no-verification` for TruffleHog, `--no-verify` for detect-secrets).
-4. Audit file coverage and config selection. Default ignore rules, baselines, test-file filtering, size limits, decoding and archives differ. The runner's manifest describes intended input; it does not prove what every scanner traversed. Default-traversal results must not be described as equal-coverage results. A harmonized comparison needs a separately verified file audit before publication.
+The [approval/transcript supplement](blog/evidence-20261108/index.html) retains six actual Claude Code harness runs against a scripted local provider, plus separate actual LM Studio/Gemma input captures. Known-format safe_read and gate cases removed the generated token at the tested boundary; gate-only protection left the raw local transcript. No cloud Claude model inference or human GUI save is claimed.
 
-```bash
-python3 -m unittest discover -s bench/tests -v
-python3 bench/creddata_benchmark.py --check --out bench/results/preflight-new
-python3 bench/creddata_benchmark.py \
-  --dataset bench/.creddata-work/CredData \
-  --out bench/results/creddata-new --repeats 3 --timeout 1800
-```
+The saved-command follow-up disproved the earlier no-settings-file interpretation: SDK approval persisted the generated database password unredacted at the enclosing Git root. A controlled safe_read copy missed the same password. Only the two exact synthetic rules were captured and removed; other settings were preserved. See the [password finding](blog/comparison-20261108/README.md) and [actual saved-rule record](../bench/results/database-password-persisted-rule-20261108-v2/summary.json). The corrected reproducers initialize their own Git roots and assert parent settings do not change.
 
-The runner refuses missing labeled files and path escapes. Every result directory is new. Raw obfuscated-corpus reports stay under ignored `bench/.creddata-work/`; published locations contain no values or snippets. Review paths and artifacts before sharing.
+Still open: human-operated GUI previews, secret-bearing typed prompts, non-printing versus printed environment use, shell startup behavior, harmonized traversal and a common unseen holdout. Do not claim that Harpo automatically scrubs persisted command permissions or protects every secret.
 
-Runs are sequential, include process/model startup and do not flush OS caches. Three measured samples provide median and range, **not a useful p95 estimate**. `/usr/bin/time`, when available, records peak RSS in KiB. Timeouts terminate the scanner process group. Record hardware, OS, concurrency, installed versions, exact commands and exit states. Compare warm in-process measurements separately.
+## Historical restricted-runtime preflight
 
-The runner captures actual CLI version output, model hashes and corpus manifest. It retains Harpo's reported `scanned_files` per sample, when available; other adapters do not yet expose reliable traversal counts. Counts alone do not establish equal coverage. It does not yet generate a package lock, verify external binary checksums, capture the CredData Git commit or certify traversal coverage automatically. Those are required run-provenance steps above, not completed features.
+On Python 3.12.3, a four-CPU aarch64 Linux VM:
 
-## Evidence collected locally
-
-[publication_evidence.py](../bench/publication_evidence.py) calls the real `Redactor.safe_read`, `RequestScanner`, `run_scan` and upstream header builder. It does not stub detection or replace the model with a classifier that always accepts. One repeated-character, generated `ghp_`-shaped value exercises the regex path, which does not need ML. The script explicitly reads only its project-owned fixture and source/dependencies; it does not open a user startup file or agent transcript. This is a description of the exercised code path, not a system-wide file-access trace.
-
-The final run passed seven assertions: the input included the fixture; safe_read and the scan step removed it; the fixture-file hash stayed unchanged; the header builder preserved synthetic authentication; duplicate JSON keys and a detected secret in a non-credential header produced the specific parse and header-secret block reasons. Generic scanner crashes cannot pass those two assertions. The ambiguous-candidate probe returned `HARPO-BLOCK-SCAN-ERROR`; a direct call recorded `MLVerificationError` in this runtime with missing ML dependencies. That observation is not an ML accuracy result.
-
-| Artifact | Meaning |
+| Command or check | Actual outcome |
 | --- | --- |
-| [input.txt](../bench/results/publication-final-20261108/input.txt) | Generated fixture, not a live token |
-| [safe-read.txt](../bench/results/publication-final-20261108/safe-read.txt) | Actual production read-function output |
-| [request-before.json](../bench/results/publication-final-20261108/request-before.json) | Synthetic request supplied to the scan step |
-| [request-after-scan.json](../bench/results/publication-final-20261108/request-after-scan.json) | Actual bytes returned for forwarding; not a receiver capture |
-| [summary.json](../bench/results/publication-final-20261108/summary.json) | Assertions, block reasons and forward-body hash |
+| `curl --disable -I -L --max-time 5 https://pypi.org/simple/pip/` | Exit 6: could not resolve pypi.org; captured output linked below |
+| `curl --disable -I -L --max-time 5 https://github.com/Samsung/CredData` | Exit 6: could not resolve github.com; captured output linked below |
+| `python3 -m ensurepip --version` | Exit 1: no ensurepip module; captured output linked below |
+| `python3 -m venv .venv` | Earlier coordinator observation, exit 1; original raw output not retained. Incomplete ignored environment left in place |
+| Tool/dependency inventory | No comparator executables; typer, NumPy and ONNX Runtime unavailable |
+| Local HTTP receiver attempt | `PermissionError: [Errno 1] Operation not permitted` creating a socket; no request sent |
+| Claude worker `pwd` | Delegated-worker report: sandbox setup failed before execution; not an independently captured command |
+| ONNX artifact | Git LFS pointer text, not materialized weights; actual weights hash is not measured |
 
-The read function and scanner used different random session keys, so their four-character placeholder suffixes differ. Matching suffixes across those two independent instances are not an expected invariant.
+Web research tools can retrieve documentation, but that does not supply runnable packages or reconstructed files to this filesystem. No privileges, firewall rules or global permissions were changed to work around the restrictions.
 
-## What remains before publication
+The [environment capture](../bench/results/environment-capture-20261108/summary.json) stores the curl/ensurepip commands, exits and outputs, and attributes the historical coordinator/worker observations separately. The [historical inventory](../bench/results/creddata-preflight-final-20261108/summary.json) distinguishes the checkout-file hash from the expected LFS object hash. `weights_sha256` is null: the 2,176,160-byte weights are absent. The older preflight's `model_sha256` field hashed pointer text and must not be cited as a model fingerprint. These are availability observations, not scanner results.
 
-Run the full corpus, audit traversal and review labels/training exposure, especially CredSweeper's declared relationship to CredData. Capture a real local HTTP receiver and a controlled Claude session when the environment permits both. Test denied preview-only, approved read, non-printing environment use, printed shell output, safe_read and gate-only cases. Never equate a displayed preview, a local transcript and an outbound request.
 
-Independent review and local function tests do not substitute for these missing checks. Leave the article's evidence-draft notice in place until the relevant claims have actual supporting artifacts.
+The block above is historical. Ordinary SSH networking and loopback sockets subsequently worked. A project-local Python environment, verified actual ONNX weights, the reconstructed corpus and all four comparator installations resolved those setup blockers. No sudo, firewall changes or sandbox bypass was used. Historical preflight JSON remains unchanged.
+
+A later native terminal dialog was operated with automated keys. Its saved rule, full transcript and next request through the gate retained the generated password; its prompt-history file contained only the submitted prompt, which did not include that password. See the actual terminal case in the comparison report.
+
+## Follow-up protection candidate
+
+The final commit-profile parity check reproduced all 7,180 baseline locations
+and every overall score. Explicit-password policy is now enabled only for
+protected reads and strict egress, not ordinary filesystem/commit scanning. A
+global policy was rejected after one full pass reduced precision to 49.66%;
+that interrupted experiment is not a three-pass comparison or speedup claim.
+See [execution evidence](research/model-history-execution-report.md) and the
+[testing handoff](testing-handoff-20261108.md). TP/FP count annotated intervals,
+while locations count distinct file/start-line pairs; overlapping intervals
+mean TP + FP + unjudged locations need not equal total locations.

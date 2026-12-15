@@ -6,6 +6,7 @@
 
 mod candidates;
 mod model_rows;
+mod ported_rules;
 #[cfg(feature = "python")]
 mod python;
 
@@ -214,7 +215,6 @@ const HIGH_SIGNATURES: &[(&str, &str)] = &[
         "SENDGRID_API_KEY",
         r"\bSG\.[a-zA-Z0-9\-_]{22}\.[a-zA-Z0-9\-_]{43}\b",
     ),
-    ("TWILIO_API_KEY", r"\bSK[0-9a-fA-F]{32}\b"),
     ("DATABRICKS_TOKEN", r"\bdapi[a-f0-9]{32}\b"),
     ("HASHICORP_VAULT_TOKEN", r"\bhvs\.[a-zA-Z0-9\-_]{90,}\b"),
     // Matched by Matcher::OpenAiLegacy, which is written from this pattern: change both together.
@@ -245,13 +245,15 @@ pub fn patterns() -> Vec<(&'static str, String)> {
         .map(|(name, pattern)| (*name, (*pattern).to_owned()))
         .collect();
     out.extend(candidates::patterns());
+    out.extend(ported_rules::records());
     out
 }
 
 /// How a signature finds its matches.
 enum Matcher {
     Plain(Regex),
-    /// A one-character lookbehind or lookahead around the match (TELEGRAM_BOT_TOKEN).
+    /// A signature whose Python pattern has a look-behind or look-ahead, which the regex crate cannot compile
+    /// (such as TELEGRAM_BOT_TOKEN, which has a look-behind class and a trailing look-ahead class).
     Bounded(candidates::Bounded),
     /// `\bsk-`, three lookaheads, then the body.
     OpenAiLegacy {
@@ -350,10 +352,16 @@ struct Engine {
     comment_strip: Regex,
     prose_filter: Regex,
     candidates: candidates::Candidates,
+    ported: ported_rules::Compiled,
 }
 
 impl Engine {
-    fn compile() -> Result<Self, regex::Error> {
+    fn compile() -> Result<Self, Box<dyn std::error::Error>> {
+        Self::compile_with(ported_rules::RULES)
+    }
+
+    /// The engine with the given ported rules; `compile` uses the crate's rules, tests use made-up ones.
+    fn compile_with(rules: &[ported_rules::Rule]) -> Result<Self, Box<dyn std::error::Error>> {
         let (critical, critical_set) = compile_tier(CRITICAL_SIGNATURES)?;
         let (high, high_set) = compile_tier(HIGH_SIGNATURES)?;
         Ok(Self {
@@ -367,6 +375,7 @@ impl Engine {
             comment_strip: Regex::new(COMMENT_STRIP)?,
             prose_filter: Regex::new(PROSE_FILTER)?,
             candidates: candidates::Candidates::compile()?,
+            ported: ported_rules::compile(rules)?,
         })
     }
 }
@@ -381,7 +390,10 @@ fn engine() -> Result<&'static Engine, ScanError> {
 }
 
 pub fn scan_text(text: &str, options: &ScanOptions) -> Result<Vec<RawFinding>, ScanError> {
-    let engine = engine()?;
+    Ok(scan_text_in(engine()?, text, options))
+}
+
+fn scan_text_in(engine: &Engine, text: &str, options: &ScanOptions) -> Vec<RawFinding> {
     let extension = effective_extension(options.file.as_deref());
     let mut findings = Vec::new();
     let mut in_block_comment = false;
@@ -403,7 +415,7 @@ pub fn scan_text(text: &str, options: &ScanOptions) -> Result<Vec<RawFinding>, S
         in_block_comment = (in_block_comment && closes == 0) || opens > closes;
     }
 
-    Ok(findings)
+    ported_rules::resolve_pairs(findings)
 }
 
 /// One line through every tier, as the Python detector's `_scan_line` takes it: `continued` is None for a line or its
@@ -418,14 +430,13 @@ pub fn scan_line_raw(
     let engine = engine()?;
     Ok(match continued {
         None => scan_line(engine, line, lineno, extension),
-        Some(is_comment) => scan_prepared(
-            engine,
-            line,
-            Cow::Borrowed(line),
-            is_comment,
-            lineno,
-            extension,
-        ),
+        Some(is_comment) => {
+            let mut findings =
+                scan_prepared(engine, line, Cow::Borrowed(line), is_comment, lineno, extension);
+            // A piece is scanned as it is, so its offsets already count from its start: base 0.
+            findings.extend(ported_findings(engine, line, line, lineno, is_comment, 0, &findings));
+            findings
+        }
     })
 }
 
@@ -504,7 +515,7 @@ pub fn model_rows_batch(request: BatchScanRequest) -> Result<ModelRowsResponse, 
 /// caller reports `scanned: false`). A binary or empty file has no lines to read again.
 fn file_model_rows(path: &Path, memory_cap: Option<usize>) -> Result<Vec<usize>, ScanError> {
     let response = scan_file_response(path, memory_cap)?;
-    let mut lines: Vec<usize> = response.findings.iter().map(|finding| finding.line).collect();
+    let mut lines = finding_lines(engine()?, &response.findings);
     if response.line_count > 0 {
         let read_error = |error: io::Error| {
             ScanError::new(format!("failed to read {}: {error}", path.display()))
@@ -719,6 +730,15 @@ fn glob_regex(pattern: &str) -> String {
     expression
 }
 
+/// The lines of the findings that get model rows: every finding except a ported rule's.
+fn finding_lines(engine: &Engine, findings: &[RawFinding]) -> Vec<usize> {
+    findings
+        .iter()
+        .filter(|finding| !engine.ported.is_ported(&finding.kind))
+        .map(|finding| finding.line)
+        .collect()
+}
+
 fn scan_file_response(
     path: &Path,
     memory_cap: Option<usize>,
@@ -747,7 +767,7 @@ fn scan_file_response(
     let file = path.to_string_lossy().into_owned();
     let reader = BufReader::with_capacity(PIECE_OVERLAP, open()?);
     let (findings, line_count, bytes_scanned) =
-        scan_reader(reader, memory_cap.unwrap_or(MEMORY_CAP), Some(&file)).map_err(read_error)?;
+        scan_reader(engine()?, reader, memory_cap.unwrap_or(MEMORY_CAP), Some(&file)).map_err(read_error)?;
     Ok(FileScanResponse {
         path: path.to_path_buf(),
         findings,
@@ -892,11 +912,11 @@ fn piece_bytes(memory_cap: usize) -> usize {
 /// pieces is kept once. On a line longer than one piece, the entropy tier runs per piece, so such a line can give
 /// more candidates than a whole-line scan, never fewer regex findings.
 fn scan_reader<R: BufRead>(
+    engine: &Engine,
     reader: R,
     memory_cap: usize,
     file: Option<&str>,
 ) -> io::Result<(Vec<RawFinding>, usize, usize)> {
-    let engine = engine().map_err(|error| io::Error::other(error.to_string()))?;
     let extension = effective_extension(file);
     let mut pieces = LinePieces::new(reader, piece_bytes(memory_cap));
     let mut findings = Vec::new();
@@ -914,14 +934,25 @@ fn scan_reader<R: BufRead>(
         let line_findings = if piece.offset == 0 {
             scan_line(engine, &piece.text, piece.line, &extension)
         } else {
-            scan_prepared(
+            let mut findings = scan_prepared(
                 engine,
                 &piece.text,
                 Cow::Borrowed(&piece.text),
                 is_comment,
                 piece.line,
                 &extension,
-            )
+            );
+            // As in `scan_line_raw`: the piece is its own line here, so its offsets count from the piece's start.
+            findings.extend(ported_findings(
+                engine,
+                &piece.text,
+                &piece.text,
+                piece.line,
+                is_comment,
+                0,
+                &findings,
+            ));
+            findings
         };
         let mut found = HashSet::new();
         for mut finding in line_findings {
@@ -956,7 +987,7 @@ fn scan_reader<R: BufRead>(
         let (opens, closes) = (fresh.matches("/*").count(), fresh.matches("*/").count());
         in_block_comment = (in_block_comment && closes == 0) || opens > closes;
     }
-    Ok((findings, lines, pieces.bytes))
+    Ok((ported_rules::resolve_pairs(findings), lines, pieces.bytes))
 }
 
 fn looks_binary(sample: &[u8]) -> bool {
@@ -1001,16 +1032,63 @@ fn scan_target<'a>(engine: &Engine, line: &'a str) -> (&'a str, Cow<'a, str>, bo
 /// scan target, and whether the line is a comment.
 fn line_base(engine: &Engine, line: &str) -> (usize, bool) {
     let (stripped, target, is_comment) = scan_target(engine, line);
+    (target_base(line, stripped, &target), is_comment)
+}
+
+/// The characters of `line` before the scan target starts: the leading whitespace and the comment prefix.
+fn target_base(line: &str, stripped: &str, target: &str) -> usize {
     let leading = line.chars().count() - line.trim_start().chars().count();
-    (
-        leading + stripped.chars().count() - target.chars().count(),
-        is_comment,
-    )
+    leading + stripped.chars().count() - target.chars().count()
 }
 
 fn scan_line(engine: &Engine, line: &str, lineno: usize, extension: &str) -> Vec<RawFinding> {
     let (stripped, target, is_comment) = scan_target(engine, line);
-    scan_prepared(engine, stripped, target, is_comment, lineno, extension)
+    let base = target_base(line, stripped, &target);
+    let mut findings = scan_prepared(engine, stripped, target, is_comment, lineno, extension);
+    findings.extend(ported_findings(engine, line, stripped, lineno, is_comment, base, &findings));
+    findings
+}
+
+/// The ported rules' findings on one line. They are appended after the tiers' own findings, so they never change
+/// Phase 1 or Phase 2. The raw line is matched; the snippet and comment flag are those of the line's other findings.
+/// Offsets are target-relative like the other findings: `base` characters are dropped, and a hit that starts before
+/// the target is clamped to 0 (its end the same way). `existing` is the line's other findings, and a ported finding
+/// that one of them shadows (`unshadowed`) is not returned. Both lists have the same offsets: on a line they are
+/// target-relative, and on a piece path (`base` 0) both are piece-relative, so the spans compare.
+fn ported_findings(
+    engine: &Engine,
+    line: &str,
+    stripped: &str,
+    lineno: usize,
+    is_comment: bool,
+    base: usize,
+    existing: &[RawFinding],
+) -> Vec<RawFinding> {
+    if stripped.trim().is_empty() {
+        return Vec::new();
+    }
+    let snippet: String = stripped.chars().take(200).collect();
+    let ported: Vec<RawFinding> = engine
+        .ported
+        .hits(line)
+        .into_iter()
+        .map(|hit| RawFinding {
+            kind: hit.name.to_owned(),
+            line: lineno,
+            snippet: snippet.clone(),
+            token: hit.token.to_owned(),
+            token_start: Some(hit.start.saturating_sub(base)),
+            token_end: Some(hit.end.saturating_sub(base)),
+            evidence: Evidence::Regex,
+            severity: "high".to_owned(),
+            confidence: 0.95,
+            entropy: shannon_entropy(hit.token),
+            in_comment: is_comment.then_some(true),
+            var_name: None,
+            context: None,
+        })
+        .collect();
+    ported_rules::unshadowed(existing, ported)
 }
 
 /// The detection tiers over a prepared target, in the Python detector's order (`_scan_line`). A later piece of a long

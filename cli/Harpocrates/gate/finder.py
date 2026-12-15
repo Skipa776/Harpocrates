@@ -11,6 +11,7 @@ from typing import Callable, Optional
 from Harpocrates.core.detector import _apply_ml_verification, _collect_text_findings
 from Harpocrates.core.result import EvidenceType, Finding
 from Harpocrates.gate.spancache import Span, SpanCache, cache_key
+from Harpocrates.ml import text_plan
 from Harpocrates.read import Redactor, _gate_verifier
 
 Detector = Callable[[str], list]
@@ -25,7 +26,9 @@ def strict_findings(text: str) -> list[Finding]:
     Output: Regex findings followed by the candidates the model keeps. Raises whatever the detector or the model raises
         (the read tool would redact every candidate instead); the scan step turns that into a block.
     """
-    findings = _collect_text_findings(text)
+    findings = _collect_text_findings(text, password_policy=True, open_value_to_end=True)
+    if text_plan.enabled():  # the same policy as the read tool; a blocked plan raises, which blocks the request
+        return text_plan.findings_for(text, "", findings)
     regex = [f for f in findings if f.evidence == EvidenceType.REGEX]
     candidates = [f for f in findings if f.evidence != EvidenceType.REGEX]
     if not candidates:

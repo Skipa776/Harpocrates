@@ -45,6 +45,7 @@ LEGACY_BACKUP_SUFFIX = ".harpocrates.bak"  # an install from before the rename k
 HOOK_MARK = "-m Harpocrates.hooks"  # in the command of every hook entry we write, whatever the python path
 MCP_NAME = harness.MCP_NAME
 LEGACY_MCP_NAME = harness.LEGACY_MCP_NAME
+ONFAILURE_MIN = (2, 1, 295)  # first Claude Code version whose hooks accept the onFailure key
 HOOKS_TRUST_NOTE = (
     "One manual step: Codex runs a new or changed hook only after you trust it. Start `codex`, type /hooks, "
     "review the Harpo PreToolUse hook and trust it (once)."
@@ -553,7 +554,7 @@ def _strip_settings(cur: dict, prior: Optional[dict]) -> dict:
     return out
 
 
-def _settings_edit(path: Path, remove: bool, prior: Optional[dict]) -> tuple[_Edit, dict]:
+def _settings_edit(path: Path, remove: bool, prior: Optional[dict], fail_block: bool = False) -> tuple[_Edit, dict]:
     """
     Description: Plan a validated Claude Code settings update while preserving existing indentation
         and final newline.
@@ -561,6 +562,7 @@ def _settings_edit(path: Path, remove: bool, prior: Optional[dict]) -> tuple[_Ed
         path: settings.json path.
         remove: Whether to uninstall owned settings.
         prior: Earlier ownership record, or None if absent.
+        fail_block: Whether the PreToolUse hook entry carries the onFailure key (harness.claude_code_settings).
     Output: Tuple of planned _Edit and new ownership record; raises RefusalError for unreadable,
         invalid, or incompatible JSON and writes nothing.
     """
@@ -569,7 +571,8 @@ def _settings_edit(path: Path, remove: bool, prior: Optional[dict]) -> tuple[_Ed
     if remove:
         out = _strip_settings(cur, prior)
     else:
-        out, added = _merge_settings(cur, harness.claude_code_settings(), _tilde(path), prior or {})
+        out, added = _merge_settings(cur, harness.claude_code_settings(fail_block=fail_block), _tilde(path),
+                                     prior or {})
     if out == cur and old is not None:
         return _Edit("settings.json", path, old, old, remove), added
     if remove and not out:
@@ -738,6 +741,42 @@ def _why(done: Optional[subprocess.CompletedProcess]) -> str:
     return (done.stderr or done.stdout or f"exit {done.returncode}").strip().splitlines()[0][:200]
 
 
+def _onfailure_support(home: Path) -> tuple[Optional[bool], Optional[str]]:
+    """
+    Description: Read the installed Claude Code version and say whether its hooks accept the onFailure key.
+    Parameters:
+        home: Working directory for the subprocess.
+    Output: Tuple of True when the first MAJOR.MINOR.PATCH in `claude --version` output is 2.1.295 or later, False
+        when older, and None when it cannot be read; the second item is that version string, or None. Launches
+        `claude --version` when claude is on PATH.
+    """
+    claude = shutil.which("claude")
+    done = _claude([claude, "--version"], home) if claude is not None else None
+    found = re.search(r"\d+\.\d+\.\d+", done.stdout) if done is not None and done.returncode == 0 else None
+    if found is None:
+        return None, None
+    version = found.group(0)
+    return tuple(int(part) for part in version.split(".")) >= ONFAILURE_MIN, version
+
+
+def _keeps_onfailure(home: Path) -> bool:
+    """
+    Description: Check whether the Harpo PreToolUse hook in the current Claude Code settings already carries onFailure "block".
+    Parameters:
+        home: Home directory holding the .claude/settings.json file.
+    Output: True when a PreToolUse hook containing HOOK_MARK has onFailure "block"; False otherwise, including when
+        settings.json cannot be read (the plan reports that refusal).
+    """
+    try:
+        _, cur = read_json_object(home / ".claude" / "settings.json")
+    except RefusalError:
+        return False
+    hooks = cur.get("hooks")
+    pre = hooks.get("PreToolUse") if isinstance(hooks, dict) else None
+    return any(_is_ours(h) and h.get("onFailure") == "block"
+               for e in (pre if isinstance(pre, list) else []) if _has_hooks(e) for h in e["hooks"])
+
+
 # --- Codex: config.toml --------------------------------------------------------------------------------------------
 
 def _parse_toml(text: str, path: Path, what: str) -> dict:
@@ -790,7 +829,8 @@ def _config_edit(path: Path, remove: bool) -> _Edit:
 
 # --- orchestration -------------------------------------------------------------------------------------------------
 
-def _plan(target: str, remove: bool, home: Path, prior: Optional[dict]) -> tuple[list[_Edit], dict]:
+def _plan(target: str, remove: bool, home: Path, prior: Optional[dict], fail_block: bool = False
+          ) -> tuple[list[_Edit], dict]:
     """
     Description: Plan all harness file edits before any write to avoid writing after a configuration
         refusal.
@@ -799,12 +839,13 @@ def _plan(target: str, remove: bool, home: Path, prior: Optional[dict]) -> tuple
         remove: Whether to plan removal.
         home: Home directory containing harness files.
         prior: Earlier ownership record, or None.
+        fail_block: Whether the Claude Code hook entry carries the onFailure key.
     Output: Tuple of edits and target ownership record; marked blocks require no ownership record.
         RefusalError propagates from unsafe plans.
     """
     if target == "claude-code":
         base = home / ".claude"
-        settings, added = _settings_edit(base / "settings.json", remove, prior)
+        settings, added = _settings_edit(base / "settings.json", remove, prior, fail_block)
         note = _note_edit("CLAUDE.md", base / "CLAUDE.md", harness.CLAUDE_NOTE, remove)
         return [settings, note], {**added, "blocks": ["CLAUDE.md"]}
     base = home / ".codex"
@@ -897,8 +938,17 @@ def _run(targets: Sequence[str], dry_run: bool, remove: bool) -> list[Report]:
     new_record = dict(record)
     for target, report in zip(targets, reports):
         prior = record.get(target) if isinstance(record.get(target), dict) else None
-        try:
-            edits, section = _plan(target, remove, home, prior)  # all planned before any write: no half install
+        onfail, version, keep_onfail = None, None, False
+        try:  # all planned before any write: no half install
+            edits, section = _plan(target, remove, home, prior)
+            # A dry run never runs claude (as the MCP step does), and a refused install never does either: the version
+            # is read only once the plan stands, and the plan is made again when the version supports onFailure.
+            if target == "claude-code" and not remove and not dry_run:
+                onfail, version = _onfailure_support(home)
+                # an unreadable version keeps onFailure when the current hook entry already has it
+                keep_onfail = onfail is None and _keeps_onfailure(home)
+                if onfail or keep_onfail:
+                    edits, section = _plan(target, remove, home, prior, fail_block=True)
         except RefusalError as exc:
             report.refused = str(exc)
             continue
@@ -914,6 +964,12 @@ def _run(targets: Sequence[str], dry_run: bool, remove: bool) -> list[Report]:
         if target == "claude-code":
             step = _mcp_step(remove, dry_run, owned)
             report.steps.insert(1, step)
+            if not remove and not dry_run and keep_onfail:
+                report.notes.append("note: Claude Code version unknown: the hook entry keeps onFailure from the earlier "
+                                    "install")
+            elif not remove and not dry_run and onfail is not True:
+                report.notes.append(f"warn: Claude Code {version or 'version unknown'}: the hook entry is written "
+                                    "without onFailure (needs 2.1.295 or later); a hook that times out would not block")
             # Install owns the registration if it made one, or already did and nothing took it away.
             kept = ((owned if step.state in ("failed", "manual") else None) if remove
                     else MCP_NAME if step.state in ("added", "updated") else owned)
