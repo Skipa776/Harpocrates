@@ -431,10 +431,18 @@ pub fn scan_line_raw(
     Ok(match continued {
         None => scan_line(engine, line, lineno, extension),
         Some(is_comment) => {
-            let mut findings =
-                scan_prepared(engine, line, Cow::Borrowed(line), is_comment, lineno, extension);
+            let mut findings = scan_prepared(
+                engine,
+                line,
+                Cow::Borrowed(line),
+                is_comment,
+                lineno,
+                extension,
+            );
             // A piece is scanned as it is, so its offsets already count from its start: base 0.
-            findings.extend(ported_findings(engine, line, line, lineno, is_comment, 0, &findings));
+            findings.extend(ported_findings(
+                engine, line, line, lineno, is_comment, 0, &findings,
+            ));
             findings
         }
     })
@@ -766,8 +774,13 @@ fn scan_file_response(
     }
     let file = path.to_string_lossy().into_owned();
     let reader = BufReader::with_capacity(PIECE_OVERLAP, open()?);
-    let (findings, line_count, bytes_scanned) =
-        scan_reader(engine()?, reader, memory_cap.unwrap_or(MEMORY_CAP), Some(&file)).map_err(read_error)?;
+    let (findings, line_count, bytes_scanned) = scan_reader(
+        engine()?,
+        reader,
+        memory_cap.unwrap_or(MEMORY_CAP),
+        Some(&file),
+    )
+    .map_err(read_error)?;
     Ok(FileScanResponse {
         path: path.to_path_buf(),
         findings,
@@ -1045,7 +1058,9 @@ fn scan_line(engine: &Engine, line: &str, lineno: usize, extension: &str) -> Vec
     let (stripped, target, is_comment) = scan_target(engine, line);
     let base = target_base(line, stripped, &target);
     let mut findings = scan_prepared(engine, stripped, target, is_comment, lineno, extension);
-    findings.extend(ported_findings(engine, line, stripped, lineno, is_comment, base, &findings));
+    findings.extend(ported_findings(
+        engine, line, stripped, lineno, is_comment, base, &findings,
+    ));
     findings
 }
 

@@ -463,7 +463,8 @@ mod tests {
             .collect()
     }
 
-    const LEADING_ALTERNATION: &str = r"(?:^|[^0-9A-Za-z]|%[0-9A-F]{2})(?P<v>(AC|CA)[0-9A-F]{4})(?![0-9A-Za-z])";
+    const LEADING_ALTERNATION: &str =
+        r"(?:^|[^0-9A-Za-z]|%[0-9A-F]{2})(?P<v>(AC|CA)[0-9A-F]{4})(?![0-9A-Za-z])";
 
     #[test]
     fn a_failed_look_ahead_backtracks_into_a_leading_alternative() {
@@ -484,7 +485,10 @@ mod tests {
     fn two_values_separated_by_one_space_are_both_reported() {
         // python3 -c "import re;print([m.group('v') for m in re.finditer(r'(?:^|[^0-9A-Za-z]|%[0-9A-F]{2})(?P<v>(AC|CA)[0-9A-F]{4})(?![0-9A-Za-z])', ' AC1234 CA5678')])"
         // -> ['AC1234', 'CA5678']
-        assert_eq!(values(LEADING_ALTERNATION, " AC1234 CA5678", 1), ["AC1234", "CA5678"]);
+        assert_eq!(
+            values(LEADING_ALTERNATION, " AC1234 CA5678", 1),
+            ["AC1234", "CA5678"]
+        );
     }
 
     const SHORTER_REPETITION: &str = r"(?P<v>ab[a-z0-9]{2,4})(?![a-z])";
@@ -515,7 +519,10 @@ mod tests {
         // python3 -c "import re;print([m.group('v') for m in re.finditer(r'(?:^|[^0-9A-Za-z])(?P<v>K[0-9]{3})(?![0-9A-Za-z])', 'K123 K456/K789')])"
         // -> ['K123', 'K456', 'K789']
         let python = r"(?:^|[^0-9A-Za-z])(?P<v>K[0-9]{3})(?![0-9A-Za-z])";
-        assert_eq!(values(python, "K123 K456/K789", 1), ["K123", "K456", "K789"]);
+        assert_eq!(
+            values(python, "K123 K456/K789", 1),
+            ["K123", "K456", "K789"]
+        );
     }
 
     #[test]
@@ -531,7 +538,10 @@ mod tests {
         // python3 -c "import re;print([m.group('v') for m in re.finditer(r'(?P<v>K[0-9]{3})(?![0-9A-Za-z])', 'K123é K124 K125')])"
         // -> ['K123', 'K124', 'K125']
         let python = r"(?P<v>K[0-9]{3})(?![0-9A-Za-z])";
-        assert_eq!(values(python, "K123é K124 K125", 1), ["K123", "K124", "K125"]);
+        assert_eq!(
+            values(python, "K123é K124 K125", 1),
+            ["K123", "K124", "K125"]
+        );
     }
 
     #[test]
@@ -539,7 +549,10 @@ mod tests {
         // python3 -c "import re;print([m.group(0) for m in re.finditer(r'K[0-9]{3}(?![0-9A-Za-z])', 'K123/K456 K7890 K789')])"
         // -> ['K123', 'K456', 'K789']
         let python = r"K[0-9]{3}(?![0-9A-Za-z])";
-        assert_eq!(values(python, "K123/K456 K7890 K789", 0), ["K123", "K456", "K789"]);
+        assert_eq!(
+            values(python, "K123/K456 K7890 K789", 0),
+            ["K123", "K456", "K789"]
+        );
     }
 
     #[test]

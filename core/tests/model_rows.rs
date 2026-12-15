@@ -43,10 +43,15 @@ fn run_model_rows(request: &serde_json::Value) -> Output {
 
 #[test]
 fn patterns_are_listed_by_name_in_order() {
-    let names: Vec<_> = model_row_patterns().into_iter().map(|(name, _)| name).collect();
+    let names: Vec<_> = model_row_patterns()
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect();
     assert_eq!(
         names,
-        ["assign", "cli", "scheme", "call", "pair", "jwk", "curl", "nkey", "PEM", "PEM_END"]
+        [
+            "assign", "cli", "scheme", "call", "pair", "jwk", "curl", "nkey", "PEM", "PEM_END"
+        ]
     );
 }
 
@@ -55,16 +60,44 @@ fn each_line_rule_matches_and_misses_a_near_line() {
     let nkey = format!("SU{}", "A".repeat(56));
     let short_nkey = format!("SU{}", "A".repeat(40));
     let cases = [
-        ("assign", r#"db_password = "fake-value-1""#, r#"db_password = "ab""#),
+        (
+            "assign",
+            r#"db_password = "fake-value-1""#,
+            r#"db_password = "ab""#,
+        ),
         ("cli", "mysql -p fakepass123", "mysql -x fakepass123"),
-        ("scheme", "header Bearer fakeTokenValue123", "header Bearer short"),
-        ("call", "IDENTIFIED BY 'fake-value'", "IDENTIFIED BY fake-value"),
-        ("pair", r#"put("key_id", "fake-value")"#, r#"put("key_id", "ab")"#),
+        (
+            "scheme",
+            "header Bearer fakeTokenValue123",
+            "header Bearer short",
+        ),
+        (
+            "call",
+            "IDENTIFIED BY 'fake-value'",
+            "IDENTIFIED BY fake-value",
+        ),
+        (
+            "pair",
+            r#"put("key_id", "fake-value")"#,
+            r#"put("key_id", "ab")"#,
+        ),
         ("jwk", r#"{"kty": "oct"}"#, r#"{"k": "abc"}"#),
-        ("jwk", r#"{"d": "AAAAfakefakefakefake"}"#, r#"{"e": "AAAAfakefakefakefake"}"#),
-        ("curl", "curl -u user:fakepass https://example.invalid", "curl -X user:fakepass"),
+        (
+            "jwk",
+            r#"{"d": "AAAAfakefakefakefake"}"#,
+            r#"{"e": "AAAAfakefakefakefake"}"#,
+        ),
+        (
+            "curl",
+            "curl -u user:fakepass https://example.invalid",
+            "curl -X user:fakepass",
+        ),
         ("nkey", nkey.as_str(), short_nkey.as_str()),
-        ("PEM_END", "-----END PRIVATE KEY-----", "-----END PUBLIC KEY-----"),
+        (
+            "PEM_END",
+            "-----END PRIVATE KEY-----",
+            "-----END PUBLIC KEY-----",
+        ),
     ];
     for (rule, matching, near_miss) in cases {
         assert!(row(matching), "{rule} matches {matching:?}");
@@ -121,10 +154,16 @@ fn model_rows_binary_unions_findings_and_rule_lines() {
         }],
     })
     .expect("batch succeeds");
-    let finding_lines: Vec<_> =
-        findings.files[0].findings.iter().map(|finding| finding.line).collect();
+    let finding_lines: Vec<_> = findings.files[0]
+        .findings
+        .iter()
+        .map(|finding| finding.line)
+        .collect();
     assert!(finding_lines.contains(&2), "the access key is a finding");
-    assert!(!finding_lines.contains(&3), "the CLI line is a row by rule only");
+    assert!(
+        !finding_lines.contains(&3),
+        "the CLI line is a row by rule only"
+    );
 
     let output = run_model_rows(&serde_json::json!({
         "protocol_version": PROTOCOL_VERSION,
@@ -181,7 +220,11 @@ fn finding_lines(path: &Path, memory_cap: Option<usize>) -> Vec<usize> {
         }],
     })
     .expect("batch succeeds");
-    response.files[0].findings.iter().map(|finding| finding.line).collect()
+    response.files[0]
+        .findings
+        .iter()
+        .map(|finding| finding.line)
+        .collect()
 }
 
 #[test]
@@ -198,7 +241,9 @@ fn model_rows_binary_reads_line_endings_bad_bytes_and_long_lines() {
     bytes.extend_from_slice(b"plain\n"); // 5
     bytes.extend_from_slice(b"\xff\xfebasic fakeTokenValue123\n"); // 6: invalid UTF-8 before the scheme, a row
     bytes.extend_from_slice(format!("mysql -p fakepass2 {filler}\n").as_bytes()); // 7: longer than a piece, a row
-    bytes.extend_from_slice(format!("{} mysql -p fakepass3 {filler}\n", "x".repeat(40_000)).as_bytes()); // 8: match too late
+    bytes.extend_from_slice(
+        format!("{} mysql -p fakepass3 {filler}\n", "x".repeat(40_000)).as_bytes(),
+    ); // 8: match too late
     bytes.extend_from_slice(b"mysql -p fakepass4"); // 9: no final newline, a row
     fs::write(&text, bytes).expect("file written");
 

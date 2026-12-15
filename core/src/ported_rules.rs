@@ -14,7 +14,11 @@ use crate::{RawFinding, ScanError};
 pub(crate) const FILTERS_REVISION: &str = "8";
 
 /// The filter names a rule may use. A rule naming any other filter is an error when the rules are compiled.
-const FILTERS: &[&str] = &["ValueGrafanaServiceCheck", "ValueMorphemesCheck", "ValuePatternCheck"];
+const FILTERS: &[&str] = &[
+    "ValueGrafanaServiceCheck",
+    "ValueMorphemesCheck",
+    "ValuePatternCheck",
+];
 
 /// The parameter that means the dynamic threshold (ValueMorphemesCheck) or pattern length (ValuePatternCheck).
 const DYNAMIC: i64 = -1;
@@ -29,7 +33,12 @@ const MORPHEMES_TEXT: &str = include_str!("../../cli/Harpocrates/detectors/data/
 /// The distinct morphemes of the list (upstream `set(read_text().split())`), split as Python's `str.split()` splits.
 fn morphemes() -> &'static HashSet<&'static str> {
     static SET: OnceLock<HashSet<&'static str>> = OnceLock::new();
-    SET.get_or_init(|| MORPHEMES_TEXT.split(is_py_space).filter(|m| !m.is_empty()).collect())
+    SET.get_or_init(|| {
+        MORPHEMES_TEXT
+            .split(is_py_space)
+            .filter(|m| !m.is_empty())
+            .collect()
+    })
 }
 
 /// Upstream constants of `ValuePatternCheck` (CredSweeper 1.19.6, `common/constants.py`, `filters/value_pattern_check.py`).
@@ -93,8 +102,8 @@ pub(crate) const RULES: &[Rule] = &[
         pattern: r"(?:^|/|[^\\0-9A-Za-z+_-]|\\[0abfnrtv]|(?:%|\\x)[0-9A-Fa-f]{2}|\\[0-7]{3}|\\[Uu][0-9A-Fa-f]{4}|\x1B\[[0-9;]{0,80}m)(?P<value>(AC|AD|AL|CA|CF|CL|CN|CR|FW|IP|KS|MM|NO|PK|PN|QU|RE|SC|SD|SK|SM|TR|UT|XE|XR)([0-9A-F]{32}|[0-9a-f]{32}))(?![0-9A-Za-z_+-])",
         min_line_len: 34,
         required: &[
-            "ac", "ad", "al", "ca", "cf", "cl", "cn", "cr", "fw", "ip", "ks", "mm", "no", "pk", "pn", "qu", "re", "sc",
-            "sd", "sk", "sm", "tr", "ut", "xe", "xr",
+            "ac", "ad", "al", "ca", "cf", "cl", "cn", "cr", "fw", "ip", "ks", "mm", "no", "pk",
+            "pn", "qu", "re", "sc", "sd", "sk", "sm", "tr", "ut", "xe", "xr",
         ],
         filters: &[("ValueMorphemesCheck", 2), ("ValuePatternCheck", -1)],
         near: None,
@@ -106,7 +115,10 @@ pub(crate) const RULES: &[Rule] = &[
         pattern: r#"(?P<value>['\"]?\b(?P<variable>kty)[^0-9A-Za-z_-]{1,8}(RSA|EC|oct)\b['\"]?)"#,
         min_line_len: 8,
         required: &["kty"],
-        filters: &[("ValuePatternCheck", DYNAMIC), ("ValueMorphemesCheck", DYNAMIC)],
+        filters: &[
+            ("ValuePatternCheck", DYNAMIC),
+            ("ValueMorphemesCheck", DYNAMIC),
+        ],
         near: None,
         shadowed_by: None,
     },
@@ -116,7 +128,10 @@ pub(crate) const RULES: &[Rule] = &[
         pattern: r#"(?P<variable>\b[dk])[^0-9A-Za-z_-]{1,8}(?P<value>[0-9A-Za-z_-]{22,8000})(?![=0-9A-Za-z_-])"#,
         min_line_len: 0,
         required: &[],
-        filters: &[("ValuePatternCheck", DYNAMIC), ("ValueMorphemesCheck", DYNAMIC)],
+        filters: &[
+            ("ValuePatternCheck", DYNAMIC),
+            ("ValueMorphemesCheck", DYNAMIC),
+        ],
         near: Some(("JWK_KTY", 10)),
         shadowed_by: None,
     },
@@ -128,7 +143,10 @@ pub(crate) const RULES: &[Rule] = &[
         pattern: r"(?P<value>(xapp|xox[a-z])\-[0-9A-Za-z-]{10,250})(?![0-9A-Za-z_-])",
         min_line_len: 15,
         required: &["xox", "xapp"],
-        filters: &[("ValueMorphemesCheck", DYNAMIC), ("ValuePatternCheck", DYNAMIC)],
+        filters: &[
+            ("ValueMorphemesCheck", DYNAMIC),
+            ("ValuePatternCheck", DYNAMIC),
+        ],
         near: None,
         shadowed_by: Some("SLACK_TOKEN"),
     },
@@ -185,7 +203,9 @@ fn digest_of(entries: &[&str]) -> String {
 /// spaces, where <near> is null or `["<marker>",<window>]`, and non-ASCII escaped as UTF-16 `\uXXXX`, as Python's
 /// `json.dumps(..., ensure_ascii=True)` writes it.
 fn rule_text(rule: &Rule, rules: &[Rule]) -> String {
-    let is_marker = rules.iter().any(|other| other.near.is_some_and(|(marker, _)| marker == rule.name));
+    let is_marker = rules
+        .iter()
+        .any(|other| other.near.is_some_and(|(marker, _)| marker == rule.name));
     let json = serde_json::json!([
         rule.upstream,
         rule.pattern,
@@ -196,7 +216,8 @@ fn rule_text(rule: &Rule, rules: &[Rule]) -> String {
         is_marker,
         rule.shadowed_by
     ]);
-    let text = serde_json::to_string(&json).expect("a JSON value of strings and numbers serialises");
+    let text =
+        serde_json::to_string(&json).expect("a JSON value of strings and numbers serialises");
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
         if c.is_ascii() {
@@ -286,13 +307,18 @@ pub(crate) fn compile(rules: &[Rule]) -> Result<Compiled, ScanError> {
             }
         }
         let pattern = Bounded::new(&python_boundaries(rule.pattern)).map_err(|error| {
-            ScanError::new(format!("ported rule {} does not compile: {error}", rule.name))
+            ScanError::new(format!(
+                "ported rule {} does not compile: {error}",
+                rule.name
+            ))
         })?;
         let value_group = pattern
             .body()
             .capture_names()
             .position(|group| group == Some("value"))
-            .ok_or_else(|| ScanError::new(format!("ported rule {} has no value group", rule.name)))?;
+            .ok_or_else(|| {
+                ScanError::new(format!("ported rule {} has no value group", rule.name))
+            })?;
         compiled.push(CompiledRule {
             name: rule.name,
             min_line_len: rule.min_line_len,
@@ -327,12 +353,18 @@ impl Compiled {
             }
             // CharIndex only moves forward, and spans come in order, so each rule starts its own walk.
             let mut index = CharIndex::new(line);
-            let spans = rule.pattern.spans_checked(line, rule.value_group, |captures| {
-                boundaries_hold(line, captures, rule.boundaries)
-            });
+            let spans = rule
+                .pattern
+                .spans_checked(line, rule.value_group, |captures| {
+                    boundaries_hold(line, captures, rule.boundaries)
+                });
             for (start, end) in spans {
                 let token = &line[start..end];
-                if rule.filters.iter().all(|(filter, param)| accepts(filter, *param, token)) {
+                if rule
+                    .filters
+                    .iter()
+                    .all(|(filter, param)| accepts(filter, *param, token))
+                {
                     out.push(Hit {
                         name: rule.name,
                         token,
@@ -380,25 +412,33 @@ fn boundaries_hold(text: &str, captures: &Captures, count: usize) -> bool {
 /// Whether `c` is a word character for Python's `re`: a letter or number of any kind, or the underscore.
 fn python_word(c: Option<char>) -> bool {
     static WORD: OnceLock<Regex> = OnceLock::new();
-    let word = WORD.get_or_init(|| Regex::new(r"^[\p{L}\p{N}_]$").expect("the word class compiles"));
+    let word =
+        WORD.get_or_init(|| Regex::new(r"^[\p{L}\p{N}_]$").expect("the word class compiles"));
     c.is_some_and(|c| word.is_match(c.encode_utf8(&mut [0; 4])))
 }
 
 /// Whether `kind` is the marker of a paired rule (its findings are never reported).
 fn is_marker(kind: &str) -> bool {
-    RULES.iter().any(|rule| rule.near.is_some_and(|(marker, _)| marker == kind))
+    RULES
+        .iter()
+        .any(|rule| rule.near.is_some_and(|(marker, _)| marker == kind))
 }
 
 /// Whether `kind` is a rule paired with a marker (its findings are kept only near one).
 fn is_member(kind: &str) -> bool {
-    RULES.iter().any(|rule| rule.name == kind && rule.near.is_some())
+    RULES
+        .iter()
+        .any(|rule| rule.name == kind && rule.near.is_some())
 }
 
 /// Pairs the member findings with their marker: drops every marker finding, and every member finding with no marker
 /// finding of its marker within its window (`abs(member line - marker line) <= window`, the same line counts). Other
 /// findings keep their order; a list with no paired type is returned unchanged.
 pub(crate) fn resolve_pairs(findings: Vec<RawFinding>) -> Vec<RawFinding> {
-    if !findings.iter().any(|finding| is_marker(&finding.kind) || is_member(&finding.kind)) {
+    if !findings
+        .iter()
+        .any(|finding| is_marker(&finding.kind) || is_member(&finding.kind))
+    {
         return findings;
     }
     let keep: Vec<bool> = {
@@ -413,10 +453,14 @@ pub(crate) fn resolve_pairs(findings: Vec<RawFinding>) -> Vec<RawFinding> {
                 if is_marker(&finding.kind) {
                     return false;
                 }
-                match RULES.iter().find(|rule| rule.name == finding.kind).and_then(|rule| rule.near) {
-                    Some((marker, window)) => marker_lines
-                        .iter()
-                        .any(|&(name, line)| name == marker && finding.line.abs_diff(line) <= window),
+                match RULES
+                    .iter()
+                    .find(|rule| rule.name == finding.kind)
+                    .and_then(|rule| rule.near)
+                {
+                    Some((marker, window)) => marker_lines.iter().any(|&(name, line)| {
+                        name == marker && finding.line.abs_diff(line) <= window
+                    }),
                     None => true,
                 }
             })
@@ -456,7 +500,12 @@ pub(crate) fn unshadowed(existing: &[RawFinding], ported: Vec<RawFinding>) -> Ve
 /// Whether `existing` covers the span of `ported`. Both spans are target-relative on the same line, so they overlap
 /// when neither ends before the other starts. With a missing offset, the tokens decide: one contains the other.
 fn covers(existing: &RawFinding, ported: &RawFinding) -> bool {
-    match (existing.token_start, existing.token_end, ported.token_start, ported.token_end) {
+    match (
+        existing.token_start,
+        existing.token_end,
+        ported.token_start,
+        ported.token_end,
+    ) {
         (Some(es), Some(ee), Some(ps), Some(pe)) => es < pe && ps < ee,
         _ => ported.token.contains(&existing.token) || existing.token.contains(&ported.token),
     }
@@ -481,7 +530,8 @@ fn value_grafana_service_accepts(value: &str) -> bool {
     }
     let (data, tail) = (&value[..value.len() - 9], &value[value.len() - 8..]);
     // from_str_radix reads the tail as a big-endian number; the little-endian reading of its bytes is its byte swap.
-    u32::from_str_radix(tail, 16).is_ok_and(|checksum| checksum.swap_bytes() == crc32(data.as_bytes()))
+    u32::from_str_radix(tail, 16)
+        .is_ok_and(|checksum| checksum.swap_bytes() == crc32(data.as_bytes()))
 }
 
 /// CRC-32 as zlib and Python's binascii.crc32 compute it: reflected polynomial 0xEDB88320, initial value and final
@@ -491,7 +541,11 @@ fn crc32(data: &[u8]) -> u32 {
     for &byte in data {
         crc ^= u32::from(byte);
         for _ in 0..8 {
-            crc = if crc & 1 == 1 { (crc >> 1) ^ 0xEDB8_8320 } else { crc >> 1 };
+            crc = if crc & 1 == 1 {
+                (crc >> 1) ^ 0xEDB8_8320
+            } else {
+                crc >> 1
+            };
         }
     }
     !crc
@@ -501,9 +555,16 @@ fn crc32(data: &[u8]) -> u32 {
 /// credsweeper/common/keyword_checklist.py (check_morphemes): keeps the value when at most `threshold` distinct
 /// morphemes of the list are substrings of its lower-case form.
 fn value_morphemes_accepts(value: &str, threshold: i64) -> bool {
-    let threshold = if threshold == DYNAMIC { dynamic_threshold(value.chars().count()) } else { threshold };
+    let threshold = if threshold == DYNAMIC {
+        dynamic_threshold(value.chars().count())
+    } else {
+        threshold
+    };
     let lower = value.to_lowercase();
-    let count = morphemes().iter().filter(|morpheme| lower.contains(*morpheme)).count();
+    let count = morphemes()
+        .iter()
+        .filter(|morpheme| lower.contains(*morpheme))
+        .count();
     (count as i64) <= threshold
 }
 
@@ -558,7 +619,11 @@ fn monotone_run(chars: &[char], bit: usize, descending: bool) -> bool {
     let mut count = 1;
     for pair in chars.windows(2) {
         let (first, second) = (u32::from(pair[0]) as i64, u32::from(pair[1]) as i64);
-        let step = if descending { first - second } else { second - first };
+        let step = if descending {
+            first - second
+        } else {
+            second - first
+        };
         if step == 1 {
             count += 1;
             if count == bit {
@@ -581,7 +646,10 @@ fn duple_check(chars: &[char], bit: usize) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{finding_lines, scan_line, scan_reader, scan_target, scan_text_in, Engine, Evidence, RawFinding, ScanOptions};
+    use crate::{
+        Engine, Evidence, RawFinding, ScanOptions, finding_lines, scan_line, scan_reader,
+        scan_target, scan_text_in,
+    };
     use std::io::BufReader;
 
     const MADE_UP: Rule = Rule {
@@ -696,7 +764,9 @@ mod tests {
             ..MADE_UP
         };
         for rule in [UPPER, PADDED, TRAILING] {
-            let error = compile(&[rule]).err().expect("a needle not in stripped lower-case form is refused");
+            let error = compile(&[rule])
+                .err()
+                .expect("a needle not in stripped lower-case form is refused");
             assert!(
                 error.to_string().contains("ported rule SYNTHETIC_TOKEN has a required needle that is not stripped and lower-case"),
                 "{error}"
@@ -770,7 +840,10 @@ mod tests {
         // "é" is two bytes and one character, so the match starts at byte 3 and character 2, and ends at character 16.
         let line = "é synthetic-0001";
         let hits = compiled.hits(line);
-        assert_eq!(tokens(&hits), vec![("SYNTHETIC_TOKEN", "synthetic-0001".to_owned(), 2, 16)]);
+        assert_eq!(
+            tokens(&hits),
+            vec![("SYNTHETIC_TOKEN", "synthetic-0001".to_owned(), 2, 16)]
+        );
     }
 
     #[test]
@@ -780,7 +853,9 @@ mod tests {
             near: None,
             ..MADE_UP
         };
-        let error = compile(&[FILTERED]).err().expect("an unknown filter is refused");
+        let error = compile(&[FILTERED])
+            .err()
+            .expect("an unknown filter is refused");
         assert!(error.to_string().contains("no_such_filter"), "{error}");
     }
 
@@ -790,8 +865,15 @@ mod tests {
             pattern: r"synthetic-[0-9]{4}",
             ..MADE_UP
         };
-        let error = compile(&[NO_VALUE]).err().expect("a rule without a value group is refused");
-        assert!(error.to_string().contains("ported rule SYNTHETIC_TOKEN has no value group"), "{error}");
+        let error = compile(&[NO_VALUE])
+            .err()
+            .expect("a rule without a value group is refused");
+        assert!(
+            error
+                .to_string()
+                .contains("ported rule SYNTHETIC_TOKEN has no value group"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -800,8 +882,15 @@ mod tests {
             pattern: r"(?P<value>synthetic-[0-9",
             ..MADE_UP
         };
-        let error = compile(&[BROKEN]).err().expect("a pattern that does not compile is refused");
-        assert!(error.to_string().contains("ported rule SYNTHETIC_TOKEN does not compile"), "{error}");
+        let error = compile(&[BROKEN])
+            .err()
+            .expect("a pattern that does not compile is refused");
+        assert!(
+            error
+                .to_string()
+                .contains("ported rule SYNTHETIC_TOKEN does not compile"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -811,13 +900,20 @@ mod tests {
         assert_eq!(
             tail,
             [
-                ("_PORTED_FILTERS", "ValueGrafanaServiceCheck,ValueMorphemesCheck,ValuePatternCheck".to_owned()),
+                (
+                    "_PORTED_FILTERS",
+                    "ValueGrafanaServiceCheck,ValueMorphemesCheck,ValuePatternCheck".to_owned()
+                ),
                 ("_PORTED_MORPHEMES", "125828dcf0f8751f".to_owned()),
                 ("_PORTED_FILTERS_REVISION", "8".to_owned()),
             ]
         );
         let compiled = compile(RULES).expect("the shipped rules compile");
-        assert!(compiled.hits("synthetic-0001 AKIAIOSFODNN7EXAMPLE").is_empty());
+        assert!(
+            compiled
+                .hits("synthetic-0001 AKIAIOSFODNN7EXAMPLE")
+                .is_empty()
+        );
     }
 
     #[test]
@@ -828,9 +924,16 @@ mod tests {
         let mut one_of: Vec<&str> = morphemes.iter().copied().filter(|m| m.len() >= 4).collect();
         one_of.sort_unstable();
         let first = one_of[0];
-        let second = one_of.iter().copied().find(|m| !first.contains(*m) && !m.contains(first)).expect("a second");
+        let second = one_of
+            .iter()
+            .copied()
+            .find(|m| !first.contains(*m) && !m.contains(first))
+            .expect("a second");
         assert!(value_morphemes_accepts("zzzzzzzzzzzzzzzzzzzz", 0));
-        assert!(value_morphemes_accepts(&format!("{first}{}", "Q".repeat(9)), 1));
+        assert!(value_morphemes_accepts(
+            &format!("{first}{}", "Q".repeat(9)),
+            1
+        ));
         let two = format!("{first}{second}{}", "Q".repeat(9));
         assert!(!value_morphemes_accepts(&two, 1));
         assert!(value_morphemes_accepts(&two, 2));
@@ -893,14 +996,29 @@ mod tests {
 
     #[test]
     fn the_dynamic_morpheme_filter_drops_two_morphemes_below_length_32_and_keeps_them_from_32() {
-        let mut short: Vec<&str> = morphemes().iter().copied().filter(|m| m.len() >= 4).collect();
+        let mut short: Vec<&str> = morphemes()
+            .iter()
+            .copied()
+            .filter(|m| m.len() >= 4)
+            .collect();
         short.sort_unstable_by_key(|m| (m.len(), *m));
         let first = short[0];
-        let second = short.iter().copied().find(|m| !first.contains(*m) && !m.contains(first)).expect("a second");
+        let second = short
+            .iter()
+            .copied()
+            .find(|m| !first.contains(*m) && !m.contains(first))
+            .expect("a second");
         for length in [22, 31, 32, 43, 63] {
-            let value = format!("{first}{second}{}", "Q".repeat(length - first.len() - second.len()));
+            let value = format!(
+                "{first}{second}{}",
+                "Q".repeat(length - first.len() - second.len())
+            );
             assert_eq!(value.chars().count(), length);
-            assert_eq!(value_morphemes_accepts(&value, DYNAMIC), length >= 32, "length {length}");
+            assert_eq!(
+                value_morphemes_accepts(&value, DYNAMIC),
+                length >= 32,
+                "length {length}"
+            );
         }
     }
 
@@ -917,7 +1035,10 @@ mod tests {
             finding("JWK_KTY", 30),
             finding("JWK", 19),
         ];
-        let kept: Vec<(String, usize)> = resolve_pairs(findings).into_iter().map(|f| (f.kind, f.line)).collect();
+        let kept: Vec<(String, usize)> = resolve_pairs(findings)
+            .into_iter()
+            .map(|f| (f.kind, f.line))
+            .collect();
         assert_eq!(
             kept,
             vec![
@@ -940,7 +1061,11 @@ mod tests {
 
     #[test]
     fn a_member_at_distance_eleven_from_its_marker_is_dropped_and_at_ten_is_kept() {
-        let kept = resolve_pairs(vec![finding("JWK_KTY", 50), finding("JWK", 40), finding("JWK", 61)]);
+        let kept = resolve_pairs(vec![
+            finding("JWK_KTY", 50),
+            finding("JWK", 40),
+            finding("JWK", 61),
+        ]);
         assert_eq!(kept.len(), 1);
         assert_eq!((kept[0].kind.as_str(), kept[0].line), ("JWK", 40));
     }
@@ -965,8 +1090,15 @@ mod tests {
             near: None,
             ..MADE_UP
         };
-        let error = compile(&[ONE]).err().expect("ValueGrafanaServiceCheck takes only 0");
-        assert!(error.to_string().contains("gives filter ValueGrafanaServiceCheck the parameter 1"), "{error}");
+        let error = compile(&[ONE])
+            .err()
+            .expect("ValueGrafanaServiceCheck takes only 0");
+        assert!(
+            error
+                .to_string()
+                .contains("gives filter ValueGrafanaServiceCheck the parameter 1"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -981,10 +1113,22 @@ mod tests {
             near: None,
             ..MADE_UP
         };
-        let error = compile(&[NEGATIVE]).err().expect("a negative threshold is refused");
-        assert!(error.to_string().contains("ported rule SYNTHETIC_TOKEN gives filter ValueMorphemesCheck"), "{error}");
-        let error = compile(&[PATTERN_WITH_TWO]).err().expect("ValuePatternCheck takes only -1");
-        assert!(error.to_string().contains("gives filter ValuePatternCheck"), "{error}");
+        let error = compile(&[NEGATIVE])
+            .err()
+            .expect("a negative threshold is refused");
+        assert!(
+            error
+                .to_string()
+                .contains("ported rule SYNTHETIC_TOKEN gives filter ValueMorphemesCheck"),
+            "{error}"
+        );
+        let error = compile(&[PATTERN_WITH_TWO])
+            .err()
+            .expect("ValuePatternCheck takes only -1");
+        assert!(
+            error.to_string().contains("gives filter ValuePatternCheck"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -1014,21 +1158,33 @@ mod tests {
         assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
         assert_eq!(crc32(b""), 0x0);
         assert_eq!(crc32(b"abc"), 0x3524_41C2);
-        assert_eq!(crc32(b"The quick brown fox jumps over the lazy dog"), 0x414F_A339);
+        assert_eq!(
+            crc32(b"The quick brown fox jumps over the lazy dog"),
+            0x414F_A339
+        );
     }
 
     /// Synthetic lines and the 1-based line numbers CredSweeper 1.19.6 reports for the rule on them.
     fn check_fixture(file: &str) {
         let (text, own_rule) = match file {
-            "ntlm_token.json" => (include_str!("../../cli/tests/fixtures/ported_rules/ntlm_token.json"), "NTLM_TOKEN"),
-            "twilio_credentials.json" => {
-                (include_str!("../../cli/tests/fixtures/ported_rules/twilio_credentials.json"), "TWILIO_CREDENTIALS")
-            }
+            "ntlm_token.json" => (
+                include_str!("../../cli/tests/fixtures/ported_rules/ntlm_token.json"),
+                "NTLM_TOKEN",
+            ),
+            "twilio_credentials.json" => (
+                include_str!("../../cli/tests/fixtures/ported_rules/twilio_credentials.json"),
+                "TWILIO_CREDENTIALS",
+            ),
             "grafana_service_account_token.json" => (
-                include_str!("../../cli/tests/fixtures/ported_rules/grafana_service_account_token.json"),
+                include_str!(
+                    "../../cli/tests/fixtures/ported_rules/grafana_service_account_token.json"
+                ),
                 "GRAFANA_SERVICE_ACCOUNT_TOKEN",
             ),
-            _ => (include_str!("../../cli/tests/fixtures/ported_rules/paserk_keys.json"), "PASERK_KEYS"),
+            _ => (
+                include_str!("../../cli/tests/fixtures/ported_rules/paserk_keys.json"),
+                "PASERK_KEYS",
+            ),
         };
         let fixture: serde_json::Value = serde_json::from_str(text).expect("the fixture is JSON");
         let lines: Vec<&str> = fixture["lines"]
@@ -1073,8 +1229,12 @@ mod tests {
             .iter()
             .map(|number| number.as_u64().expect("each expected line is an integer") as usize)
             .collect();
-        let findings = crate::scan_text(&text, &crate::ScanOptions::default()).expect("the shipped rules scan");
-        assert!(findings.iter().all(|finding| finding.kind != "JWK_KTY"), "a marker is never reported");
+        let findings = crate::scan_text(&text, &crate::ScanOptions::default())
+            .expect("the shipped rules scan");
+        assert!(
+            findings.iter().all(|finding| finding.kind != "JWK_KTY"),
+            "a marker is never reported"
+        );
         let mut got: Vec<usize> = findings
             .iter()
             .filter(|finding| finding.kind == "JWK")
@@ -1089,7 +1249,11 @@ mod tests {
     fn is_ported_names_only_the_rules_of_the_compiled_set() {
         assert!(made_up().is_ported("SYNTHETIC_TOKEN"));
         assert!(!made_up().is_ported("AKIA"));
-        assert!(!compile(RULES).expect("compiles").is_ported("SYNTHETIC_TOKEN"));
+        assert!(
+            !compile(RULES)
+                .expect("compiles")
+                .is_ported("SYNTHETIC_TOKEN")
+        );
     }
 
     #[test]
@@ -1116,8 +1280,12 @@ mod tests {
         let token = ["xox", "b-1234567890-abcdefghijklmnopqrstuvwxyz"].concat();
         let text = format!("{}{token}\n", "0123456789 ".repeat(15_000));
         let engine = crate::engine().expect("the engine compiles");
-        let (findings, _, _) = crate::scan_reader(engine, text.as_bytes(), 0, None).expect("the text scans");
-        let slack: Vec<&RawFinding> = findings.iter().filter(|finding| finding.kind.starts_with("SLACK")).collect();
+        let (findings, _, _) =
+            crate::scan_reader(engine, text.as_bytes(), 0, None).expect("the text scans");
+        let slack: Vec<&RawFinding> = findings
+            .iter()
+            .filter(|finding| finding.kind.starts_with("SLACK"))
+            .collect();
         assert_eq!(slack.len(), 1, "one Slack finding for the value");
         assert_eq!(slack[0].kind, "SLACK_TOKEN");
         assert_eq!(slack[0].token, token);
@@ -1134,7 +1302,11 @@ mod tests {
         ];
         for (line, start, end) in cases {
             let findings = scan_line(&engine, line, 1, "");
-            assert_eq!(synthetic(&findings), vec![("synthetic-0001".to_owned(), start, end)], "line {line:?}");
+            assert_eq!(
+                synthetic(&findings),
+                vec![("synthetic-0001".to_owned(), start, end)],
+                "line {line:?}"
+            );
             let (_, target, _) = scan_target(&engine, line);
             let target: &str = &target;
             assert_eq!(&target[start..end], "synthetic-0001", "line {line:?}");
@@ -1187,10 +1359,18 @@ mod tests {
 
     #[test]
     fn a_ported_hit_leaves_the_other_findings_unchanged() {
-        let text = "password = \"Zq8vT3nLp0Wx9Rb2\"\nkey = AKIAIOSFODNN7EXAMPLE\nnote synthetic-0001\n";
-        let plain = scan_text_in(&Engine::compile_with(&[]).expect("compiles"), text, &ScanOptions::default());
+        let text =
+            "password = \"Zq8vT3nLp0Wx9Rb2\"\nkey = AKIAIOSFODNN7EXAMPLE\nnote synthetic-0001\n";
+        let plain = scan_text_in(
+            &Engine::compile_with(&[]).expect("compiles"),
+            text,
+            &ScanOptions::default(),
+        );
         let ruled = scan_text_in(&engine_with_made_up(), text, &ScanOptions::default());
-        assert!(!plain.is_empty(), "the text must give findings without the made-up rule");
+        assert!(
+            !plain.is_empty(),
+            "the text must give findings without the made-up rule"
+        );
         let others: Vec<RawFinding> = ruled
             .iter()
             .filter(|finding| finding.kind != "SYNTHETIC_TOKEN")
@@ -1221,7 +1401,11 @@ mod tests {
         let engine = engine_with_made_up();
         let text = "synthetic-0001 here\nkey = AKIAIOSFODNN7EXAMPLE\n";
         let findings = scan_text_in(&engine, text, &ScanOptions::default());
-        assert!(findings.iter().any(|finding| finding.kind == "SYNTHETIC_TOKEN" && finding.line == 1));
+        assert!(
+            findings
+                .iter()
+                .any(|finding| finding.kind == "SYNTHETIC_TOKEN" && finding.line == 1)
+        );
         let lines = finding_lines(&engine, &findings);
         assert!(!lines.contains(&1));
         assert!(lines.contains(&2));
@@ -1256,7 +1440,10 @@ mod tests {
         };
         let compiled = compile(&[BACKOFF]).expect("the made-up rule compiles");
         let hits = compiled.hits("abxyz=pqrs ");
-        assert_eq!(tokens(&hits), vec![("SYNTHETIC_BACKOFF", "abxyz".to_owned(), 0, 5)]);
+        assert_eq!(
+            tokens(&hits),
+            vec![("SYNTHETIC_BACKOFF", "abxyz".to_owned(), 0, 5)]
+        );
     }
 
     #[test]
@@ -1269,7 +1456,12 @@ mod tests {
         let hits = compiled.hits(line);
         assert_eq!(
             tokens(&hits),
-            vec![("TWILIO_CREDENTIALS", "CA4283FEFC63F0CD0E873A0000C6D07EF7".to_owned(), 3, 37)]
+            vec![(
+                "TWILIO_CREDENTIALS",
+                "CA4283FEFC63F0CD0E873A0000C6D07EF7".to_owned(),
+                3,
+                37
+            )]
         );
     }
 
@@ -1315,7 +1507,11 @@ mod tests {
             near: None,
             shadowed_by: None,
         };
-        const BACKSPACE: Rule = Rule { name: "SYNTHETIC_BACKSPACE", pattern: r"(?P<value>a[\b][a-z]{3})", ..ESCAPED };
+        const BACKSPACE: Rule = Rule {
+            name: "SYNTHETIC_BACKSPACE",
+            pattern: r"(?P<value>a[\b][a-z]{3})",
+            ..ESCAPED
+        };
         assert!(compile(&[ESCAPED]).is_err());
         assert!(compile(&[BACKSPACE]).is_err());
     }
@@ -1361,7 +1557,10 @@ mod tests {
         let ported = raw("SLACK_TOKEN_UPSTREAM", "xoxb-def", Some((8, 16)));
         assert!(!covers(&existing, &ported));
         assert!(!covers(&ported, &existing));
-        assert_eq!(unshadowed(std::slice::from_ref(&existing), vec![ported.clone()]), vec![ported]);
+        assert_eq!(
+            unshadowed(std::slice::from_ref(&existing), vec![ported.clone()]),
+            vec![ported]
+        );
     }
 
     #[test]
@@ -1377,7 +1576,10 @@ mod tests {
         let existing = raw("JWK", "xoxb-abc", Some((0, 8)));
         let ported = raw("SLACK_TOKEN_UPSTREAM", "xoxb-abcdef", Some((4, 16)));
         assert!(covers(&existing, &ported));
-        assert_eq!(unshadowed(std::slice::from_ref(&existing), vec![ported.clone()]), vec![ported]);
+        assert_eq!(
+            unshadowed(std::slice::from_ref(&existing), vec![ported.clone()]),
+            vec![ported]
+        );
     }
 
     #[test]
@@ -1407,7 +1609,10 @@ mod tests {
             raw("PASERK_KEYS", "two", Some((30, 33))),
             raw("SLACK_TOKEN_UPSTREAM", "xoxp-zzz", Some((40, 48))),
         ];
-        let kept: Vec<String> = unshadowed(&existing, ported).into_iter().map(|finding| finding.token).collect();
+        let kept: Vec<String> = unshadowed(&existing, ported)
+            .into_iter()
+            .map(|finding| finding.token)
+            .collect();
         assert_eq!(kept, ["one", "two", "xoxp-zzz"]);
     }
 
