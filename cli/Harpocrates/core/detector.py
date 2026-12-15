@@ -26,8 +26,8 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Sequence, Tuple
 from Harpocrates import envvars
 from Harpocrates.core import classification
 from Harpocrates.core.classification import extract_var_name, infer_category
-from Harpocrates.core.result import EvidenceType, Finding, Severity
 from Harpocrates.core.passwords import OPEN_VALUE_REASON, UnterminatedPassword, password_findings
+from Harpocrates.core.result import EvidenceType, Finding, Severity
 from Harpocrates.detectors import ported_rules
 from Harpocrates.detectors.entropy_detector import looks_like_secret, shannon_entropy
 from Harpocrates.detectors.path_tokens import benign_path_token

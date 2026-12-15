@@ -17,12 +17,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "cli"))
-from Harpocrates.gate.request_scan import RequestScanner
 from Harpocrates.gate.blocks import HEADER_SECRET, PARSE
 from Harpocrates.gate.finder import strict_findings
+from Harpocrates.gate.headers import upstream_request_headers
+from Harpocrates.gate.request_scan import RequestScanner
 from Harpocrates.gate.routes import classify
 from Harpocrates.gate.scan import Block, Forward, RequestHead, run_scan
-from Harpocrates.gate.headers import upstream_request_headers
 from Harpocrates.read import Redactor
 
 

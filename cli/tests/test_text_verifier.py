@@ -176,8 +176,6 @@ def test_a_budget_that_is_not_a_number_gives_review_not_an_exception(limit):
 
 
 def test_a_broken_log_handler_does_not_turn_review_into_an_exception(tmp_path):
-    import numpy as np
-
     class Broken(logging.Handler):
         def emit(self, record):
             raise RuntimeError("handler")

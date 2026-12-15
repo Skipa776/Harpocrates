@@ -25,7 +25,7 @@ from Harpocrates.ml import model_rows, text_verifier
 from Harpocrates.ml.text_verifier import REVIEW, SAFE, SECRET, RowResult, TextVerifier
 
 
-class TextModelBlocked(Exception):
+class TextModelBlocked(Exception):  # a refusal, named for what it is  # noqa: N818
     """
     Description: A finding could not be placed in the text, so nothing can be redacted for it: the caller must refuse.
     Parameters: None

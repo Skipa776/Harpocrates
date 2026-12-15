@@ -1,7 +1,6 @@
 """Unit tests for bench/release_e2e.py: the deep pass, the flagged rule, the refusal classifier, the report guard, and the
 install_harpo argv. No agent runs and no mock server here."""
 import base64
-import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace

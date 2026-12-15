@@ -1,19 +1,19 @@
 """Behavior checks for the benchmark, using generated locations, never real secrets."""
 import csv
 import json
-import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
-from unittest.mock import patch
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from bench.creddata_benchmark import ROOT as BENCH_ROOT, labels_from_csv, model_provenance, normalize, score
+from bench.creddata_benchmark import ROOT as BENCH_ROOT
+from bench.creddata_benchmark import labels_from_csv, model_provenance, normalize, score
 
 
 class ScoringTests(unittest.TestCase):

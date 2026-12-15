@@ -12,7 +12,7 @@ from gate_canaries import known_format
 from Harpocrates import hooks, read
 from Harpocrates.core.detector import _collect_text_findings
 from Harpocrates.core.passwords import UnterminatedPassword
-from Harpocrates.gate.finder import Finder, strict_findings
+from Harpocrates.gate.finder import Finder
 from Harpocrates.ml import text_plan
 from Harpocrates.ml.text_verifier import SAFE, RowResult
 from Harpocrates.read import Redactor

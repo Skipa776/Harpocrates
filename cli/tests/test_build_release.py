@@ -14,8 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from Harpocrates import __version__
-from Harpocrates import identity, paths
+from Harpocrates import __version__, identity, paths
 from Harpocrates.ml import text_store
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "build_release.py"

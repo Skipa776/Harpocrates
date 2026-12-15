@@ -440,7 +440,10 @@ def raw_hits(line: str, lineno: int, continued: "bool | None" = None) -> List[Di
     """
     if not RULES:
         return []
-    from Harpocrates.core.detector import _line_base, _scan_target  # lazy: detector imports this module
+    from Harpocrates.core.detector import (  # lazy: detector imports this module
+        _line_base,
+        _scan_target,
+    )
 
     if continued is None:
         stripped, _, is_comment = _scan_target(line)

@@ -14,10 +14,10 @@ import sys
 from pathlib import Path
 
 import pytest
+from toml_compat import tomllib
 
 from bench.canary_repo import build
 from Harpocrates import harness as harness_mod
-from toml_compat import tomllib
 
 CLI = Path(harness_mod.__file__).resolve().parents[1]
 RUN_HOOK = ("import pathlib, sys; sys.path.insert(0, sys.argv.pop(1)); import Harpocrates.paths as p; "

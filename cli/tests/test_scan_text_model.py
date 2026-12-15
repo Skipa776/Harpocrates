@@ -5,8 +5,8 @@ and never prints them. The fake verifier answers rows from a table, so no model 
 """
 from __future__ import annotations
 
-import os
 import json
+import os
 from pathlib import Path
 
 import pytest

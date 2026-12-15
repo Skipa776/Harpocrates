@@ -17,7 +17,7 @@ _CODE_REFERENCE = re.compile(r'(?:os\.environ\b|(?:[A-Za-z_]\w*\.)*(?:get\w*|loa
 OPEN_VALUE_REASON = 'Explicit password protection policy: unterminated value, hidden from its line to the end of the text'
 
 
-class UnterminatedPassword(ValueError):
+class UnterminatedPassword(ValueError):  # a refusal, named for what it is  # noqa: N818
     """
     Description: An explicit quoted password value that is still open at the end of its line. Carries the position only,
         never the value or the line text.

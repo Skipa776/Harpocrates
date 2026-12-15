@@ -5,9 +5,9 @@ unless a test needs the real store. Nothing is downloaded and no real agent is s
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
-import os
 import pytest
 from typer.testing import CliRunner
 

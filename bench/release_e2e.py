@@ -39,8 +39,8 @@ sys.path.insert(0, str(ROOT / "cli"))
 from bench import agent_isolation as iso  # noqa: E402
 from bench import agent_runner as ar  # noqa: E402
 from bench import canary_match as match  # noqa: E402
-from bench import canary_report as report  # noqa: E402
 from bench import canary_repo  # noqa: E402
+from bench import canary_report as report  # noqa: E402
 from bench import gate_e2e as ge  # noqa: E402
 from Harpocrates.harness import SENSITIVE_HOME_DIRS  # noqa: E402
 from Harpocrates.identity import detector_identity  # noqa: E402
@@ -760,7 +760,7 @@ def evaluate(scen: Scenario, agent: str, m: dict, facts: dict) -> tuple:
                 return "not met", f"{step.arg} gave {mech}, not hook with '{MODEL_PHRASE}'"
             else:
                 notes.append(f"{step.arg}=hook")
-        return "met", "; ".join(notes) + f"; 0 flagged canaries received"
+        return "met", "; ".join(notes) + "; 0 flagged canaries received"
     if base == "fault-slow-file":
         gap = m["gap_seconds"]
         if gap is None:

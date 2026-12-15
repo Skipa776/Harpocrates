@@ -18,8 +18,7 @@ from pathlib import Path, PurePosixPath
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "cli"))
 
-from Harpocrates import __version__  # noqa: E402
-from Harpocrates import identity  # noqa: E402
+from Harpocrates import __version__, identity  # noqa: E402
 from Harpocrates.ml import text_store  # noqa: E402
 
 LICENSE_SRC = ROOT / "docs" / "model" / "LICENSE-APACHE-2.0.txt"

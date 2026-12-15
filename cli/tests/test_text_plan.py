@@ -9,7 +9,14 @@ from Harpocrates import envvars
 from Harpocrates.core.result import EvidenceType, Finding
 from Harpocrates.ml import text_plan
 from Harpocrates.ml import text_verifier as tv
-from Harpocrates.ml.text_plan import TextModelBlocked, findings_for, model_path, plan, split_lines, status
+from Harpocrates.ml.text_plan import (
+    TextModelBlocked,
+    findings_for,
+    model_path,
+    plan,
+    split_lines,
+    status,
+)
 from Harpocrates.ml.text_verifier import REVIEW, SAFE, SECRET, RowResult, TextVerifier
 
 FIXTURES = json.loads((Path(__file__).parent / "fixtures" / "text_model" / "fixtures.json").read_text(encoding="utf-8"))["fixtures"]
