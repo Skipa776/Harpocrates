@@ -16,6 +16,15 @@ pip install -e ".[dev,explain,mcp]"
 
 **Rust rules, optional.** `pip install "harpo-scan[native]"` installs `harpo_native`, prebuilt for Linux and macOS on x86_64 and arm64 (elsewhere pip builds it, which needs a Rust toolchain); from a clone, `pip install ./core` builds it. With it installed, the read tool, the hook, the gate and `harpo scan`'s Python engine run the regex and entropy rules in Rust, in process; the ML step stays in Python. Without it they run the same rules in Python. Harpo uses the module only when its rules equal the Python ones, so a stale build falls back to Python instead of scanning differently; `HARPO_NATIVE=0` turns it off. `cargo build --release --manifest-path core/Cargo.toml` builds the separate scanner binary that `harpo scan --engine rust` runs.
 
+**The text model (from 1.5.0).** The detector is the rules plus a text model that runs locally. It is not inside the package: `harpo install` fetches it (about 119 MB) from this version's release page, checks each file against the SHA-256 values in the package, runs a self-test and only then puts it into `~/.harpo/models/`. Until it is there, a read of a file with a candidate line is refused.
+
+```bash
+harpo model install                 # the model alone
+harpo model install --from PATH     # from an archive or folder you fetched yourself (offline machines)
+harpo install --no-model            # the agent setup without the download
+harpo doctor                        # "text model" and "detector" lines: files verified, self-test, identity
+```
+
 **CLI path (FR-INSTALL-01).** Then write the setup into each agent's own config:
 
 ```bash
@@ -28,7 +37,8 @@ harpo uninstall                # removes exactly what `install` added; backups s
 `install` writes:
 
 - **Claude Code:** `~/.claude/settings.json` gets the deny rules, the `safe_read`/`safe_grep` allow rules, and the `PreToolUse`, `PostToolUse`, `PostToolUseFailure` and `SessionEnd` hooks. The MCP server is registered with `claude mcp add --scope user`. A note goes into `~/.claude/CLAUDE.md`.
-- **Codex CLI:** a marked block in `~/.codex/config.toml` (the MCP server and the `harpo` permission profile). A note goes into `~/.codex/AGENTS.md`.
+- **Codex CLI:** a marked block in `~/.codex/config.toml` (the MCP server and the `harpo` permission profile). A note goes into `~/.codex/AGENTS.md`. From 1.5.0 the block also approves the two read tools; see section 4.
+- **Claude Code 2.1.295 or later:** the hook entry also carries `onFailure: "block"` and a time limit, so a hook that crashes or runs out of time blocks the tool call instead of letting it through. With an older version the entry is written without it and `install` says so.
 
 Each edited file is backed up once as `<file>.harpo.bak`. A file that can't be parsed, or that already defines a conflicting setting, makes `install` refuse that harness and write nothing for it.
 
@@ -134,6 +144,8 @@ In Claude Code with the plugin, `/harpo allow <path>`, `/harpo allow --name <nam
    - It makes that profile the default with `default_permissions = "harpo"`. That key must sit above the first `[table]` in the file. If you already use a profile, add the deny lines to yours instead.
 
    Codex reads files with shell commands, and the profile applies to every sandboxed command. Codex doesn't apply profiles to MCP servers, so `safe_read` still reads the denied paths.
+
+   From 1.5.0 the block approves exactly two tools of that server, `safe_read` and `safe_grep` (`approval_mode = "approve"`). Without it a non-interactive run (`codex exec`) refuses every call of them, and a file the hook refuses could not be read at all. With it they run without a prompt, also when your own approval policy is stricter, and outside Codex's command sandbox: they return any text file, including those in the home folders the profile denies to shell commands, with only the values the detector flags replaced. The two scan tools (`scan_text`, `scan_file`) still ask.
 
 2. **Add the printed note to `~/.codex/AGENTS.md`.**
 
@@ -241,6 +253,8 @@ The environment variables `HARPO_RUST_SCANNER`, `HARPO_RUST_TIMEOUT_SECONDS`, `H
 | Codex 0.159.2, live, routine task, path rules only (hook not yet trusted) | 8 of 15 leaked: the same files, read with `nl` in one `zsh -lc` loop |
 | Codex hook, live | Pending your one-time trust in `/hooks`. Then run `python bench/live_canary_check.py --agent codex --task --installed`. Its logic is unit-tested on that exact command shape. |
 | Fresh-machine setup in under 5 minutes, done by someone else | Pending. This is FR-READ-03's acceptance test. |
+| Release 1.5.0, Dec 15, 2026: Claude Code 2.1.336 and Codex 0.166.0 in throwaway homes, the installed wheel with the text model, mock provider (`HARPO_E2E_MODEL=<model folder> python bench/release_e2e.py --out-dir DIR`) | 16 of 17 required rows met, none failed. Built-in Read of 8 files, `cat`/`head`/`tail`/`sed`/`grep`, the Grep tool and the read tool over MCP (both agents): 0 flagged planted values at the provider or in local files. Without Harpo (control) a value of each file was received. A deleted or changed model file: reads refused with "run `harpo model install`". A file with 6,000 candidate lines: refused after 25.5 s ("timed out"). The remaining row needs Codex's own sandbox, which does not start on the build machine. |
+| Same run, the paths the hook does not cover | A script that opens the file itself, `find -exec cat`, `git show`, `git log -p`: 15 flagged values received with the hook alone; with `harpo guard up` in front, 0 (the gate replaced plain values and blocked requests that carried encoded ones). A one-line script that overwrites Harpo's state or removes the hook from the agent's settings is not prevented on Claude Code without its own sandbox, and is prevented with it. |
 | Claude Code 2.1.306 and Codex 0.163.0, Oct 21, 2026: the installed hook in a throwaway home, scripted Read `.env`, `cat` and `grep`, mock provider (`python bench/canary_harness.py --mode agent --agent all`) | 0 of 22 known-format canaries reached the provider; each agent made its 3 tool calls. The same run with nothing installed (`--control`): 10 of 22 reached it. Scripted calls and a mock provider, not a live model |
 | `harpo guard up` with real agents, Oct 21, 2026: Claude Code 2.1.306 and Codex 0.163.0 (`python -m bench.guard_e2e`) | With routing written only by `guard up`, the sessions leaked 0 of 11 known-format canaries to the mock provider, and `harpo doctor` passed. After `guard down` both files were byte-identical. The same reads with nothing routed leaked 5 of 11. |
 | The findings and proof logs in the same runs, Oct 21, 2026 (seeds 6 and 7) | Each routed session: 4 proof entries for the 4 requests the mock received, with the same SHA-256 values, and the chain verified; 7 or 8 `secret_redacted` lines from the gate. No canary value in any file under the throwaway `~/.harpo` or the agents' TMPDIR (SEC-01). |

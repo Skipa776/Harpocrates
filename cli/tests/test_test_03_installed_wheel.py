@@ -86,6 +86,9 @@ def installed(wheel_venv: Path) -> Iterator[Installed]:
     try:
         wrapper = iso.write_wrapper(tw, python=str(wheel_venv / "bin" / "python"))
         env = iso.clean_env(tw, "http://127.0.0.1:1", {}, path=f"{wheel_venv / 'bin'}:/usr/bin:/bin")
+        # The model archive is a release asset: it does not exist while this release is being built, so the install
+        # here skips the model step (which has its own tests); reads of files with candidate lines are then refused.
+        env["HARPO_INSTALL_MODEL"] = "0"
         before = iso.real_home_snapshot()
         yield Installed(wheel_venv, tw, wrapper, env)
         assert iso.snapshot_diff(before, iso.real_home_snapshot()) == [], "a TEST-03 flow touched the real home"

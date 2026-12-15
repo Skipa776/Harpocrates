@@ -20,6 +20,18 @@ Filesystem scanning and Git history scanning are separate modes. The scanner use
 
 The scan exit codes are `0` for no findings at the selected severity, `1` for threshold findings and `2` for handled errors. `--fail-on none` disables finding-based failure. CLI reports mask values but can retain prefixes and suffixes; review reports before sharing them.
 
+### The text model (from 1.5.0)
+
+The hook, the read tool and the gate decide with the rules plus a text model that runs locally on the CPU. The model is a separate download of about 119 MB, checked file by file against SHA-256 values that ship inside the package:
+
+```bash
+harpo install            # writes the agent setup and fetches the model
+harpo model install      # the model alone; --from PATH takes an archive you downloaded yourself
+harpo doctor             # shows the model check and the detector identity
+```
+
+Until the model is installed, a read of a file with a candidate line is refused rather than passed. `harpo scan` uses the same detector once the model is there. Figures, limits, licences and file hashes are in the [model card](docs/model-card.md).
+
 [Historical synthetic CLI walkthroughs](docs/demos.md) illustrate scanning and protected reads; they are separate from the full-corpus benchmark.
 
 ## Agent integration
@@ -71,6 +83,8 @@ A later retraining experiment added CredData training repositories and scored a 
 Provider authentication headers are forwarded intentionally. The gate also exempts other credential-named headers; a project secret put in such a header may pass. Allowlisted files and approved edit grants weaken read protection. Gate-only redaction does not remove raw tool output already stored in an agent's local transcript.
 
 The gate does not protect an unrelated `curl`, connector, transcript upload or other connection that bypasses its configured API URL. Supported transports, detection failures and unsupported media need separate assessment. Read the [threat model](docs/threat-model.md) before relying on it.
+
+What release 1.5.0 was shown to do, with the real Claude Code and Codex programs against a mock provider: through the built-in reads, the shell reads the hook knows and the read tool, no planted value that the detector flags reached the provider. A value the detector misses is returned as it is. A script that opens a file itself is not stopped by the hook; with the gate in front the provider received none of the flagged values, while local files the agent wrote still held them. On Claude Code without its own sandbox a command can overwrite Harpo's state or remove the hook. The read tool has no path limits of its own: it returns any text file with the detector's replacements, and for Codex the installer approves it, so that it runs without a prompt and outside Codex's command sandbox. The effect on an agent's task success and cost in live sessions has not been measured.
 
 The [HTML/CSS article](docs/blog/index.html) includes measured comparisons, controlled Claude receiver/transcript evidence and the corrected saved-password finding. The article separates frozen measurements from the development follow-up and documents remaining GUI, history, shell and traversal limits. [Outside-VM LM Studio capture procedure](docs/lm-studio-evidence.md).
 
