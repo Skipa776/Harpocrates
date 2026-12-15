@@ -299,7 +299,8 @@ pub(crate) fn compile(rules: &[Rule]) -> Result<Compiled, ScanError> {
             }
         }
         if let Some((marker, _)) = rule.near {
-            if !rules.iter().any(|other| other.name == marker) {
+            let known = rules.iter().any(|other| other.name == marker);
+            if !known {
                 return Err(ScanError::new(format!(
                     "ported rule {} is paired with an unknown marker",
                     rule.name
@@ -663,9 +664,12 @@ mod tests {
         shadowed_by: None,
     };
 
+    /// The expected (token, start, end) entries of one line.
+    type Spans = [(&'static str, usize, usize)];
+
     /// The same table as `cli/tests/test_ported_rules.py`: each line with its expected (token, start, end) in the
     /// line's scan target (the line trimmed and without its comment prefix).
-    const SHARED_TABLE: &[(&str, &[(&str, usize, usize)])] = &[
+    const SHARED_TABLE: &[(&str, &Spans)] = &[
         ("synthetic-0001", &[("synthetic-0001", 0, 14)]),
         ("    token = synthetic-0001", &[("synthetic-0001", 8, 22)]),
         ("# synthetic-0001 note", &[("synthetic-0001", 0, 14)]),
