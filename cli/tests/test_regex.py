@@ -84,8 +84,6 @@ def test_openai_api_key() -> None:
         # too short
         (CRITICAL_SIGNATURES, "NPM_TOKEN", "NPM_TOKEN=npm_" + "a" * 36, "npm_" + "a" * 10),
         (CRITICAL_SIGNATURES, "PYPI_TOKEN", "pypi-" + "a" * 50, "pypi-" + "a" * 10),  # too short
-        # 'g' not in [0-9a-fA-F]
-        (HIGH_SIGNATURES, "TWILIO_API_KEY", "SK" + "a1b2c3d4" * 4, "SK" + "g" * 32),
         # 'z' not in [a-f0-9]
         (HIGH_SIGNATURES, "DATABRICKS_TOKEN", "dapi" + "a1b2" * 8, "dapi" + "z" * 32),
         # too short
@@ -96,7 +94,6 @@ def test_openai_api_key() -> None:
         "gcp_api_key",
         "npm_token",
         "pypi_token",
-        "twilio_api_key",
         "databricks_token",
         "hashicorp_vault_token",
     ],

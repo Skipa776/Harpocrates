@@ -1,0 +1,20 @@
+{
+  "command": [
+    "python3",
+    "scripts/offline_exec.py",
+    "archify",
+    "render",
+    "architecture",
+    "docs/diagrams/claude-integration.render.json",
+    "docs/diagrams/claude-integration-reviewed.html",
+    "--quality",
+    "standard"
+  ],
+  "cwd": "/home/agent/projects/Harpocrates",
+  "runtime": "/home/agent/.local/opt/archify/3.2.0",
+  "created_utc": "2026-11-08T03:05:13.498949+00:00",
+  "exit_code": 0,
+  "stdout": "/home/agent/projects/Harpocrates/docs/diagrams/claude-integration-reviewed.html\n",
+  "stderr": "",
+  "output": "docs/diagrams/claude-integration-reviewed.html"
+}

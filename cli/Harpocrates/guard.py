@@ -655,6 +655,41 @@ def doctor(cwd: Path, environ: Optional[Mapping[str, str]] = None) -> list[Check
     hooks = [install.NAMES[t] for t in install.TARGETS if isinstance(record.get(t), dict)]
     checks.append(Check("read hook", "ok" if hooks else "warn",
                         f"installed for {', '.join(hooks)}" if hooks else "not installed: run `harpo install`"))
+    try:  # the folder the product loads the text model from; a check must never raise
+        from Harpocrates.ml import text_store, text_verifier
+        model_folder = text_verifier.model_dir()
+        where = install._tilde(model_folder)
+        states = text_store.verify(model_folder)
+        bad = [name for name in text_store.NAMES if states[name] != "ok"]
+        if bad and states[bad[0]] == "missing":
+            text_check = Check("text model", "fail", f"not installed: run `harpo model install` (folder {where})")
+        elif bad:
+            text_check = Check("text model", "fail", f"{bad[0]} changed: run `harpo model install` (folder {where})")
+        else:
+            try:  # the self-test needs both packages: name them rather than report a score difference
+                import onnxruntime  # noqa: F401
+                import tokenizers  # noqa: F401
+            except ImportError:
+                text_check = Check("text model", "fail", f"the packages onnxruntime and tokenizers are needed (folder {where})")
+            else:
+                passed, total = text_store.run_self_test(model_folder)
+                if total and passed == total:
+                    text_check = Check("text model", "ok", f"3 files verified (model {text_store.expected()[text_verifier.MODEL][:12]}), self-test {passed} of {total} (folder {where})")
+                else:
+                    text_check = Check("text model", "fail", f"self-test {passed} of {total}: the scores differ on this machine (folder {where})")
+    except Exception as exc:
+        text_check = Check("text model", "fail", f"could not be checked ({type(exc).__name__}): run `harpo model install`")
+    checks.append(text_check)
+    try:  # the detector identity; a check must never raise
+        from Harpocrates import identity
+        ident = identity.detector_identity()
+        versions = ident["versions"]
+        checks.append(Check("detector", "ok",
+                            f"identity {ident['identity'][:16]} (rules: {ident['engine']}; harpo {versions['harpo']}, "
+                            f"onnxruntime {versions['onnxruntime'] or 'not installed'}, "
+                            f"tokenizers {versions['tokenizers'] or 'not installed'})"))
+    except Exception as exc:
+        checks.append(Check("detector", "fail", f"identity could not be computed ({type(exc).__name__})"))
     proof = audit.verify(state)
     checks.append(Check("proof log", "fail" if proof.problem else "ok",
                         f"{proof.problem}: see `harpo proof`" if proof.problem

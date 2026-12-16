@@ -128,7 +128,6 @@ fn supports_every_python_signature_family() {
             "SENDGRID_API_KEY",
             format!("SG.{}.{}", "a".repeat(22), "b".repeat(43)),
         ),
-        ("TWILIO_API_KEY", format!("SK{}", "a1b2c3d4".repeat(4))),
         ("DATABRICKS_TOKEN", format!("dapi{}", "a1b2".repeat(8))),
         ("HASHICORP_VAULT_TOKEN", format!("hvs.{}", "a".repeat(90))),
         (
@@ -163,5 +162,29 @@ fn legacy_openai_pattern_does_not_duplicate_strict_formats() {
         let findings = scan_text(&token, &options(Some("secrets.txt"))).expect("scan succeeds");
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].kind, expected);
+    }
+}
+
+#[test]
+fn header_secret_prefilter_keeps_case_folded_keywords() {
+    // U+212A KELVIN SIGN folds to "k" under (?i), so the HEADER_SECRET prefilter must fold the same way.
+    // U+017F LONG S folds to "s" the same way.
+    for header in [
+        "X-Api-Key",
+        "X-Api-\u{212A}ey",
+        "X-\u{17F}ig",
+        "X-\u{17F}ecret",
+    ] {
+        let findings = scan_text(
+            &format!("{header}: Zq8xW2mN4pL7vR1t\n"),
+            &options(Some("notes.txt")),
+        )
+        .expect("scan succeeds");
+        assert!(
+            findings
+                .iter()
+                .any(|finding| finding.token == "Zq8xW2mN4pL7vR1t"),
+            "{header}"
+        );
     }
 }

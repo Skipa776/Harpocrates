@@ -1,0 +1,5 @@
+{
+  "jev_vp_final_s42.fp32.onnx": "c2d4fefe515be002f5b288380faa27423103d2549548b7c9fbf178995558be99",
+  "model_config.json": "b60995e40e0935bc12dbe5a44b667d795fd87acd78b42b06ad8ee89fea10c83c",
+  "tokenizer.json": "7c1979be5ac04a6681dbfbb98a2b01b176883a298f2a7240c93048b244118a01"
+}

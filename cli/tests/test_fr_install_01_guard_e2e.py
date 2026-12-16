@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import shutil
 
 import pytest
@@ -81,6 +82,9 @@ def test_fr_install_01_guard_e2e_verdict_ignores_skipped_scenarios():
 
 
 @pytest.mark.integration
+@pytest.mark.skipif(not os.environ.get("HARPO_E2E_MODEL"),
+                    reason="needs the text model folder in HARPO_E2E_MODEL: without the model the gate blocks every "
+                           "request that holds a candidate line, by design")
 def test_fr_install_01_guard_e2e_real_agents_routed_by_guard_up(tmp_path):
     if shutil.which("claude") is None and shutil.which("codex") is None:
         pytest.skip("neither claude nor codex is on PATH")

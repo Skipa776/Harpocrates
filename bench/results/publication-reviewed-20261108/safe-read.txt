@@ -1,0 +1,2 @@
+     1	token = "<<HARPO:api_token:3662>>"
+[harpo: 1 secret(s) redacted as <<HARPO:type:hash>>. They are not the real values; reference the variable or config key instead of copying them.]

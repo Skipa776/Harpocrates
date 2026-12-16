@@ -76,10 +76,6 @@ HIGH_SIGNATURES: Dict[str, Pattern] = {
     "SENDGRID_API_KEY": re.compile(
         r"\bSG\.[a-zA-Z0-9\-_]{22}\.[a-zA-Z0-9\-_]{43}\b"
     ),
-    # Twilio API key SID.
-    "TWILIO_API_KEY": re.compile(
-        r"\bSK[0-9a-fA-F]{32}\b"
-    ),
     # Databricks personal access token.
     "DATABRICKS_TOKEN": re.compile(
         r"\bdapi[a-f0-9]{32}\b"

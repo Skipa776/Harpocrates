@@ -26,7 +26,9 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Sequence, Tuple
 from Harpocrates import envvars
 from Harpocrates.core import classification
 from Harpocrates.core.classification import extract_var_name, infer_category
+from Harpocrates.core.passwords import password_findings
 from Harpocrates.core.result import EvidenceType, Finding, Severity
+from Harpocrates.detectors import ported_rules
 from Harpocrates.detectors.entropy_detector import looks_like_secret, shannon_entropy
 from Harpocrates.detectors.path_tokens import benign_path_token
 from Harpocrates.detectors.regex_patterns import CRITICAL_SIGNATURES, HIGH_SIGNATURES
@@ -380,7 +382,7 @@ def rule_patterns() -> List[Tuple[str, str]]:
     out += [(name, "".join(sorted(globals()[name]))) for name in _SYMBOL_SETS]
     out += [("_URL_TRAILING", _URL_TRAILING), ("_VAR_NAME_WINDOW", str(classification._VAR_NAME_WINDOW)),
             ("_SEGMENT_CAP", str(classification._SEGMENT_CAP))]
-    return out
+    return out + ported_rules.records()
 
 
 _UNSET = object()
@@ -425,7 +427,9 @@ def _scan_line(line: str, lineno: int, file: Optional[str], continued: Optional[
     """
     native = _native_module()
     if native is None:
-        return _python_scan_line(line, lineno, file, continued)
+        existing = _python_scan_line(line, lineno, file, continued)
+        ported = findings_from_raw(ported_rules.raw_hits(line, lineno, continued), file=file)
+        return existing + ported_rules.unshadowed(existing, ported)
     raw = native.scan_line(line, lineno, _file_ext(file) if file is not None else "", continued)
     return findings_from_raw(json.loads(raw), file=file) if raw else []
 
@@ -658,26 +662,60 @@ def _apply_block_comment_flag(line_findings: List[Finding], in_block: bool) -> L
     ]
 
 
-def _collect_text_findings(text: str) -> List[Finding]:
+def _collect_text_findings(text: str, *, password_policy: bool = False, file: Optional[str] = None) -> List[Finding]:
     """
     Description: Scan text line by line while tracking block comments to retain all raw candidates.
     Parameters:
         text: Source text to scan.
-    Output: List of findings including evidence=ML; may update the file-extension cache through
-        scanning.
+        password_policy: Propose explicit password assignments to the text model instead of alarming on them. Each
+            finding of the policy becomes an ML candidate for its line, and a line the policy would refuse (a value
+            over 1,024 characters, an unterminated quote) becomes one ML candidate for the stripped line. The policy
+            raises nothing and hides nothing by itself: a proposed line is hidden only when the model flags it. Off for
+            ordinary filesystem/commit detection; not a classifier probability.
+        file: The file the text came from. Its extension is given to the line scanner only when it is a
+            high-risk one (.env, .pem, .key, ...: more rules fire there), and the findings of the plain scan
+            are kept beside those; for every other file the lines are scanned as before, without an extension,
+            so the low-noise shortcut for markup files never removes a candidate here. Giving the path can
+            only add findings. They carry file=None either way.
+    Output: List of findings including evidence=ML; may update the file-extension cache through scanning. Raises
+        nothing from the password policy.
     """
     findings: List[Finding] = []
     in_block_comment = False
-    for lineno, line in enumerate(text.splitlines(), start=1):
+    scan_file = file if file is not None and _file_ext(file) in HIGH_RISK_EXTENSIONS else None
+    for lineno, raw in enumerate(text.splitlines(keepends=True), start=1):
+        line = raw.splitlines()[0]
         stripped = line.strip()
         # Track /* */ block state: a line can open and close on the same line
         # (/* ... */), in which case we must NOT set in_block for the next line.
         opens = stripped.count("/*")
         closes = stripped.count("*/")
         was_in_block = in_block_comment and not stripped.startswith("/*")
-        line_findings = _scan_line(line, lineno, file=None)
+        line_findings = _scan_line(line, lineno, file=scan_file)
+        if scan_file is not None:
+            line_findings = [dataclasses.replace(f, file=None) for f in line_findings]
+            # The extension adds rules but also changes how URLs are read: keep what the plain scan proposes as well,
+            # so that giving the path never removes a candidate.
+            seen = {f.token for f in line_findings}
+            line_findings += [f for f in _scan_line(line, lineno, file=None) if f.token not in seen]
+        if password_policy:
+            known = {f.token for f in line_findings}
+            try:
+                policy = [dataclasses.replace(f, type="ML_CANDIDATE", evidence=EvidenceType.ML,
+                                              severity=Severity.MEDIUM, confidence=0.5,
+                                              category_reason="explicit password assignment, proposed to the model")
+                          for f in password_findings(line, lineno, None)]
+            except ValueError:  # over the limit or unterminated: the line is proposed, and nothing is raised
+                at = len(line) - len(line.lstrip())  # where the token (the stripped line) starts
+                policy = [Finding(
+                    type="ML_CANDIDATE", snippet=line[:200], evidence=EvidenceType.ML, file=None, line=lineno,
+                    token=stripped[:1024], token_start=at, token_end=at + len(stripped[:1024]), severity=Severity.MEDIUM,
+                    confidence=0.5, category="password",
+                    category_reason="explicit password assignment, proposed to the model")] if stripped else []
+            line_findings.extend(f for f in policy if f.token not in known)
         findings.extend(_apply_block_comment_flag(line_findings, was_in_block))
         in_block_comment = (in_block_comment and closes == 0) or (opens > closes)
+    findings = ported_rules.resolve_pairs(findings)
     return findings
 
 
@@ -720,6 +758,7 @@ def _collect_file_findings(path_obj: Path, memory_cap: Optional[int] = None) -> 
         earlier |= found
         opens, closes = fresh.count("/*"), fresh.count("*/")
         in_block_comment = (in_block_comment and closes == 0) or (opens > closes)
+    findings = ported_rules.resolve_pairs(findings)
     return findings
 
 

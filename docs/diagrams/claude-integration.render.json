@@ -1,0 +1,192 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Claude integration: permission, reads and provider-bound content",
+    "locale": "en",
+    "output": "claude-integration-reviewed.html",
+    "animation": "trace",
+    "subtitle": "Source and revision mapping: claude-integration.provenance.json"
+  },
+  "components": [
+    {
+      "id": "plugin",
+      "type": "frontend",
+      "label": "Prompt plugin",
+      "sublabel": "Permission card and /harpo UI",
+      "pos": [
+        30,
+        40
+      ],
+      "size": [
+        190,
+        80
+      ]
+    },
+    {
+      "id": "hook",
+      "type": "security",
+      "label": "CLI hook",
+      "sublabel": "PreToolUse read/edit decisions",
+      "pos": [
+        320,
+        40
+      ],
+      "size": [
+        190,
+        80
+      ]
+    },
+    {
+      "id": "agent",
+      "type": "backend",
+      "label": "Claude Code harness",
+      "sublabel": "Runs tools; manages context",
+      "pos": [
+        30,
+        270
+      ],
+      "size": [
+        190,
+        80
+      ]
+    },
+    {
+      "id": "mcp",
+      "type": "security",
+      "label": "MCP safe_read",
+      "sublabel": "Returns typed placeholders",
+      "pos": [
+        320,
+        480
+      ],
+      "size": [
+        190,
+        80
+      ]
+    },
+    {
+      "id": "files",
+      "type": "database",
+      "label": "Local project files",
+      "sublabel": "Original values stay on disk",
+      "pos": [
+        30,
+        480
+      ],
+      "size": [
+        190,
+        80
+      ]
+    },
+    {
+      "id": "gate",
+      "type": "security",
+      "label": "Optional egress gate",
+      "sublabel": "Scans supported request bodies",
+      "pos": [
+        610,
+        270
+      ],
+      "size": [
+        190,
+        80
+      ]
+    },
+    {
+      "id": "provider",
+      "type": "external",
+      "label": "Configured provider",
+      "sublabel": "Receives forwarded content",
+      "pos": [
+        900,
+        270
+      ],
+      "size": [
+        190,
+        80
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "edge0",
+      "from": "hook",
+      "to": "plugin",
+      "label": "edit permission reason"
+    },
+    {
+      "id": "edge1",
+      "from": "agent",
+      "to": "hook",
+      "label": "tool event",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "edge2",
+      "from": "plugin",
+      "to": "agent",
+      "label": "user choice / CLI allowlist",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [
+        125,
+        195
+      ]
+    },
+    {
+      "id": "edge3",
+      "from": "agent",
+      "to": "mcp",
+      "label": "safe_read over stdio",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "edge4",
+      "from": "mcp",
+      "to": "files",
+      "label": "read and redact"
+    },
+    {
+      "id": "edge5",
+      "from": "agent",
+      "to": "gate",
+      "label": "provider API request"
+    },
+    {
+      "id": "edge6",
+      "from": "gate",
+      "to": "provider",
+      "label": "allowed HTTPS request",
+      "labelAt": [
+        850,
+        375
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "Read path",
+      "items": [
+        "The hook refuses a detected secret-bearing read.",
+        "Claude must choose safe_read; the hook does not call MCP itself.",
+        "MCP returns placeholders to the harness.",
+        "Shell parsing is best effort; scripts can bypass the hook."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Boundary limits",
+      "items": [
+        "The plugin needs the CLI hook; it is not a detector.",
+        "Names containing auth/key/token/cookie/secret are unscanned.",
+        "Also anthropic-/openai- prefixes and ChatGPT-Account-ID.",
+        "Gate-only redaction does not erase local raw tool output.",
+        "Approved reads and allowlists weaken the read boundary."
+      ]
+    }
+  ]
+}
