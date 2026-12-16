@@ -1,6 +1,6 @@
 # Harpo
 
-Harpo is a local secrets scanner and a set of redaction tools for AI coding agents. It combines signature rules, entropy/context candidates and a bundled ONNX classifier. Its read tools replace detected values with placeholders; an optional localhost gate scans supported provider-bound requests.
+Harpo is a local secrets scanner and a set of redaction tools for AI coding agents. It combines signature rules, entropy/context candidates and a text model that is downloaded once and checked by hash (an older, smaller classifier ships in the package for `harpo scan` without that model). Its read tools replace detected values with placeholders; an optional localhost gate scans supported provider-bound requests.
 
 This checkout declares version **1.5.0**. Detection can miss secrets and report false alarms. Harpo is not a sandbox, and has not had an independent security audit.
 
@@ -60,7 +60,7 @@ The following development command requires this source checkout; it is separate 
 harpo private-claude -p 'Inspect the project using safe_read'
 ```
 
-This development command supplies the protection hook for that invocation and retains normal tool permissions. Detected literal secrets in Bash commands are refused before approval; use named references instead. On protected reads and egress, a line with an explicit password assignment is always given to the text model and is hidden when the model flags it; a weak or default-looking literal that the model scores low is shown. The commit scanner is unchanged. Private mode does not erase old transcripts, suppress terminal output or prevent external logging. The egress gate remains a separate control. [Testing status and limits](docs/testing-handoff-20261108.md).
+This development command supplies the protection hook for that invocation and retains normal tool permissions. Detected literal secrets in Bash commands are refused before approval; use named references instead. On protected reads and egress, a line with an explicit password assignment is always given to the text model and is hidden when the model flags it; a weak or default-looking literal that the model scores low is shown. The commit scanner is unchanged. Private mode does not erase old transcripts, suppress terminal output or prevent external logging. The egress gate remains a separate control. [Testing](docs/testing.md).
 
 ![CLI detection architecture](docs/blog/assets/cli.svg)
 
@@ -84,7 +84,7 @@ Provider authentication headers are forwarded intentionally. The gate also exemp
 
 The gate does not protect an unrelated `curl`, connector, transcript upload or other connection that bypasses its configured API URL. Supported transports, detection failures and unsupported media need separate assessment. Read the [threat model](docs/threat-model.md) before relying on it.
 
-What release 1.5.0 was shown to do, with the real Claude Code and Codex programs against a mock provider: through the built-in reads, the shell reads the hook knows and the read tool, no planted value that the detector flags reached the provider. A value the detector misses is returned as it is. A script that opens a file itself is not stopped by the hook; with the gate in front the provider received none of the flagged values, while local files the agent wrote still held them. On Claude Code without its own sandbox a command can overwrite Harpo's state or remove the hook. The read tool has no path limits of its own: it returns any text file with the detector's replacements, and for Codex the installer approves it, so that it runs without a prompt and outside Codex's command sandbox. The effect on an agent's task success and cost in live sessions has not been measured.
+What release 1.5.0 was shown to do, with the real Claude Code and Codex programs against a mock provider: through the built-in reads, the shell reads the hook knows and the read tool, no planted value that the detector flags reached the provider. A value the detector misses is returned as it is. A script that opens a file itself is not stopped by the hook; with the gate in front the provider received none of the flagged values, while local files the agent wrote still held them. On Claude Code without its own sandbox a command can overwrite Harpo's state or remove the hook; on Codex with its own sandbox off, a command that overwrites Harpo's state was not prevented either. The read tool has no path limits of its own: it returns any text file with the detector's replacements, and for Codex the installer approves it, so that it runs without a prompt and outside Codex's command sandbox. The effect on an agent's task success and cost in live sessions has not been measured.
 
 The [HTML/CSS article](docs/blog/index.html) includes measured comparisons, controlled Claude receiver/transcript evidence and the corrected saved-password finding. The article separates frozen measurements from the development follow-up and documents remaining GUI, history, shell and traversal limits. [Outside-VM LM Studio capture procedure](docs/lm-studio-evidence.md).
 
