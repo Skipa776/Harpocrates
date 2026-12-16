@@ -243,11 +243,7 @@ def passed(data: dict) -> bool:
         restored = s.get("guard_down_exit") == 0 and s.get("restored_exactly")
         logs = s["audit"]["proof_problem"] is None and not s["sec01"]["hits"]
         if s["mode"] == "routed":
-            # Without a model folder for the run (HARPO_E2E_MODEL unset, as in CI before a release exists) the doctor's
-            # "text model" check fails by design; this suite judges the routing, so that one failure alone is accepted.
-            doctor_ok = s["doctor_exit"] == 0 or (not os.environ.get("HARPO_E2E_MODEL")
-                                                  and s.get("doctor_failed") == ["text model"])
-            ok = (ran and restored and logs and doctor_ok and s["received"]["known_format"] == 0
+            ok = (ran and restored and logs and s["doctor_exit"] == 0 and s["received"]["known_format"] == 0
                   and s["audit"]["proof_entries"] == s["mock_model_requests"] > 0 and s["audit"]["proof_matches_mock"]
                   and s["audit"]["findings"].get("gate:secret_redacted", 0) > 0)
         else:
