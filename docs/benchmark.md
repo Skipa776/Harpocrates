@@ -82,7 +82,9 @@ A later native terminal dialog was operated with automated keys. Its saved rule,
 
 The final commit-profile parity check reproduced all 7,180 baseline locations
 and every overall score. Explicit-password policy is now enabled only for
-protected reads and strict egress, not ordinary filesystem/commit scanning. A
+protected reads and strict egress, not ordinary filesystem/commit scanning.
+Since release 1.5.0 it no longer alarms by itself there: it proposes its lines
+to the text model, which decides (see the [model card](model-card.md)). A
 global policy was rejected after one full pass reduced precision to 49.66%;
 that interrupted experiment is not a three-pass comparison or speedup claim.
 See [execution evidence](research/model-history-execution-report.md) and the

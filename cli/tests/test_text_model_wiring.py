@@ -148,7 +148,7 @@ def test_egress_gate_returns_text_model_finding_and_propagates_block(monkeypatch
         strict_findings("a = 1\n" + PASSWORD_LINE + "\n")
 
 
-# Lines no rule matches (the password line above also has a PASSWORD_ASSIGNMENT rule finding, so it is redacted either way).
+# Lines no rule matches (the password line above is a row twice over: a row pattern matches it and the password policy proposes it).
 # The older verifier redacts a value and leaves its name; only the text model hides the whole line.
 MODEL_ONLY_LINE = "keyring_label: synthetic-label-0007"  # a model row; at most a candidate, never a rule finding
 CANDIDATE_LINE = 'service_token_name = "synthetic-value-0008"'  # a model row with a candidate, no rule finding

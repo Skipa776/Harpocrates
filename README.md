@@ -16,7 +16,7 @@ harpo scan ./my_project --fail-on high
 harpo scan ./my_project --history
 ```
 
-Filesystem scanning and Git history scanning are separate modes. The scanner uses the model locally; a model-load failure is an error, not a successful regex-only scan. An optional Rust backend accelerates the older rules; ML verification still runs in Python. The follow-up explicit-password policy applies to protected reads and egress; ordinary commit scanning keeps its original detection policy. See [setup](docs/setup.md) for installation and engine details.
+Filesystem scanning and Git history scanning are separate modes. The scanner uses the model locally; a model-load failure is an error, not a successful regex-only scan. An optional Rust backend accelerates the older rules; ML verification still runs in Python. On protected reads and egress, explicit password assignments are proposed to the text model, which decides; ordinary commit scanning keeps its original detection policy. See [setup](docs/setup.md) for installation and engine details.
 
 The scan exit codes are `0` for no findings at the selected severity, `1` for threshold findings and `2` for handled errors. `--fail-on none` disables finding-based failure. CLI reports mask values but can retain prefixes and suffixes; review reports before sharing them.
 
@@ -60,7 +60,7 @@ The following development command requires this source checkout; it is separate 
 harpo private-claude -p 'Inspect the project using safe_read'
 ```
 
-This development command supplies the protection hook for that invocation and retains normal tool permissions. Detected literal secrets in Bash commands are refused before approval; use named references instead. Protected reads and egress handle explicit password assignments conservatively, including weak/default-looking literals; the commit scanner is unchanged. Private mode does not erase old transcripts, suppress terminal output or prevent external logging. The egress gate remains a separate control. [Testing status and limits](docs/testing-handoff-20261108.md).
+This development command supplies the protection hook for that invocation and retains normal tool permissions. Detected literal secrets in Bash commands are refused before approval; use named references instead. On protected reads and egress, a line with an explicit password assignment is always given to the text model and is hidden when the model flags it; a weak or default-looking literal that the model scores low is shown. The commit scanner is unchanged. Private mode does not erase old transcripts, suppress terminal output or prevent external logging. The egress gate remains a separate control. [Testing status and limits](docs/testing-handoff-20261108.md).
 
 ![CLI detection architecture](docs/blog/assets/cli.svg)
 

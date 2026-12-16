@@ -1,19 +1,19 @@
 """The text model store (Harpocrates.ml.text_store): install, verify, self-test and remove.
 
 Every test runs with HOME in a temp dir, so nothing touches the real ~/.harpo. Synthetic tests use made-up model bytes
-and patch text_store.expected() to their digests. The loopback download test starts http.server in its own process on
+and patch text_store.expected() to their digests. The loopback download tests serve from a thread of the test process on
 127.0.0.1. The real-model test runs only when the three release files exist in the bundle folder.
 """
 from __future__ import annotations
 
+import functools
 import hashlib
+import http.server
 import io
 import json
 import os
-import socket
 import stat
-import subprocess
-import sys
+import threading
 import time
 import warnings
 import zipfile
@@ -31,22 +31,6 @@ SYNTHETIC = {
     text_store.CONFIG: b'{"synthetic": true}\n',
     text_store.TOKENIZER: b'{"synthetic tokenizer": 1}\n',
 }
-SERVER = """
-import functools, http.server, sys
-root, port = sys.argv[1], int(sys.argv[2])
-class Handler(http.server.SimpleHTTPRequestHandler):
-    def do_GET(self):
-        if self.path == "/to-http":
-            self.send_response(302)
-            self.send_header("Location", f"http://127.0.0.1:{port}/model.zip")
-            self.end_headers()
-            return
-        super().do_GET()
-    def log_message(self, *args):
-        pass
-server = http.server.ThreadingHTTPServer(("127.0.0.1", port), functools.partial(Handler, directory=root))
-server.serve_forever()
-"""
 
 
 def digest(data: bytes) -> str:
@@ -91,30 +75,30 @@ def installed_bytes() -> dict[str, bytes]:
 
 @pytest.fixture
 def server(tmp_path: Path):
-    """Starts http.server on 127.0.0.1 in its own process, serving tmp_path/www; yields the port."""
+    """Serves tmp_path/www on 127.0.0.1 from a thread of this process; yields the port."""
     www = tmp_path / "www"
     www.mkdir()
     zip_of(www / "model.zip", SYNTHETIC)
-    script = tmp_path / "server.py"
-    script.write_text(SERVER, encoding="utf-8")
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
-    proc = subprocess.Popen([sys.executable, "-I", str(script), str(www), str(port)])
+
+    class Handler(http.server.SimpleHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802 - the base class's name
+            if self.path == "/to-http":
+                self.send_response(302)
+                self.send_header("Location", f"http://127.0.0.1:{self.server.server_address[1]}/model.zip")
+                self.end_headers()
+                return
+            super().do_GET()
+
+        def log_message(self, *args):
+            pass
+
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Handler, directory=str(www)))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
     try:
-        deadline = time.monotonic() + 15
-        while True:
-            try:
-                socket.create_connection(("127.0.0.1", port), timeout=1).close()
-                break
-            except OSError:
-                if time.monotonic() > deadline or proc.poll() is not None:
-                    raise RuntimeError("the loopback test server did not start")
-                time.sleep(0.1)
-        yield port
+        yield httpd.server_address[1]
     finally:
-        proc.kill()
-        proc.wait()
+        httpd.shutdown()
+        httpd.server_close()
 
 
 def test_folder_source_installs_three_files_with_private_modes(home: Path, tmp_path: Path):

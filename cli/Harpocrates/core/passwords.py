@@ -1,4 +1,4 @@
-"""Explicit password assignments are protection policy, independent of ML scores."""
+"""Finds explicit password assignments. The read path proposes their lines to the text model; this module decides nothing."""
 from __future__ import annotations
 
 import re
@@ -13,31 +13,6 @@ _ASSIGNMENT = re.compile(
 _REFERENCE = re.compile(r'\$(?:[A-Za-z_]\w*|\{[A-Za-z_]\w*\})')
 _PLACEHOLDER = re.compile(r'<<HARPO:[a-z_]+:[0-9a-f]{4}>>|\{\{[^{}\r\n]+\}\}')
 _CODE_REFERENCE = re.compile(r'(?:os\.environ\b|(?:[A-Za-z_]\w*\.)*(?:get\w*|load\w*|env)\s*\()')
-# category_reason of the one finding that stands for an unterminated quoted value (core/detector.py makes it).
-OPEN_VALUE_REASON = 'Explicit password protection policy: unterminated value, hidden from its line to the end of the text'
-
-
-class UnterminatedPassword(ValueError):  # a refusal, named for what it is  # noqa: N818
-    """
-    Description: An explicit quoted password value that is still open at the end of its line. Carries the position only,
-        never the value or the line text.
-    Parameters:
-        lineno: the 1-based line number of the open value.
-        start: the column (0-based character offset in the line) where the value starts.
-    Output: A ValueError with the message 'Unterminated quoted password assignment'.
-    """
-
-    def __init__(self, lineno: int, start: int):
-        """
-        Description: Set the message and keep the position of the open value.
-        Parameters:
-            lineno: the 1-based line number of the open value.
-            start: the column (0-based character offset in the line) where the value starts.
-        Output: None. The message is fixed and holds no part of the value.
-        """
-        super().__init__('Unterminated quoted password assignment')
-        self.lineno = lineno
-        self.start = start
 
 
 def password_findings(line: str, lineno: int, file: str | None) -> list[Finding]:
@@ -45,14 +20,15 @@ def password_findings(line: str, lineno: int, file: str | None) -> list[Finding]
     Description: Find explicit password assignments on one line and return a PASSWORD_ASSIGNMENT finding for each value
         kept. Keeps whole assignment values, including shell quote concatenation. This conservative policy supports
         single-line shell/dotenv and quoted JSON/Python/PHP assignments. It is not a shell evaluator. Ambiguous bare
-        punctuation is kept as one value rather than leaking a suffix. Oversized or unterminated quoted values fail
-        closed; no value enters the exception.
+        punctuation is kept as one value rather than leaking a suffix. A value longer than 1024 characters, or a quoted
+        value still open at the end of the line, raises ValueError; no value enters the exception. The caller decides
+        what those cases mean (the detector proposes the line to the text model).
     Parameters:
         line: the source line.
         lineno: the 1-based line number, stored on each finding.
         file: the file name stored on each finding, or None.
-    Output: A list of Finding, in line order (empty when there is no kept assignment). Raises UnterminatedPassword for a
-        quoted value still open at the end of the line, and ValueError when a value is longer than 1024 characters.
+    Output: A list of Finding, in line order (empty when there is no kept assignment). Raises ValueError when a value is
+        longer than 1024 characters or a quoted value is still open at the end of the line.
     """
     findings = []
     consumed_until = 0
@@ -94,7 +70,7 @@ def password_findings(line: str, lineno: int, file: str | None) -> list[Finding]
             if at - start > 1024:
                 raise ValueError('Explicit password value exceeds protection policy limit')
         if quote:
-            raise UnterminatedPassword(lineno, start)
+            raise ValueError('Unterminated quoted password assignment')
         end = at
         consumed_until = end
         original_quote = line[start] if line[start] in "\"'" else None

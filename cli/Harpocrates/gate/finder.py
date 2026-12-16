@@ -26,7 +26,7 @@ def strict_findings(text: str) -> list[Finding]:
     Output: Regex findings followed by the candidates the model keeps. Raises whatever the detector or the model raises
         (the read tool would redact every candidate instead); the scan step turns that into a block.
     """
-    findings = _collect_text_findings(text, password_policy=True, open_value_to_end=True)
+    findings = _collect_text_findings(text, password_policy=True)
     if text_plan.enabled():  # the same policy as the read tool; a blocked plan raises, which blocks the request
         return text_plan.findings_for(text, "", findings)
     regex = [f for f in findings if f.evidence == EvidenceType.REGEX]

@@ -19,8 +19,7 @@ from typing import Callable, Iterator, List, Optional
 
 from Harpocrates.audit import FindingsLog, placeholders
 from Harpocrates.core.classification import secret_type
-from Harpocrates.core.detector import _LINE_BREAKS, _apply_ml_verification, _collect_text_findings
-from Harpocrates.core.passwords import OPEN_VALUE_REASON, UnterminatedPassword
+from Harpocrates.core.detector import _apply_ml_verification, _collect_text_findings
 from Harpocrates.core.result import EvidenceType, Finding
 from Harpocrates.ml import text_plan
 from Harpocrates.utils.file_utils import MEMORY_CAP, PIECE_OVERLAP
@@ -206,7 +205,7 @@ class Redactor:
         digest = hmac.new(self._key, value.encode(), hashlib.sha256).hexdigest()[:4]
         return f"<<HARPO:{stype}:{digest}>>"
 
-    def _findings(self, text: str, path: str = "", file: Optional[str] = None, whole: bool = True) -> List[Finding]:
+    def _findings(self, text: str, path: str = "", file: Optional[str] = None) -> List[Finding]:
         """
         Description: Collect regex and other candidates and verify non-regex candidates with
             the gate model, failing closed by retaining every candidate if verification fails.
@@ -214,13 +213,11 @@ class Redactor:
             text: Full text to inspect for secrets.
             path: The model path of the text.
             file: The real path of the file, for extension-dependent rules, or None.
-            whole: True when text is the whole text, so an unterminated password value runs to its end;
-                False for a piece of a file, which keeps refusing it.
         Output: Regex findings plus verified candidates, or all findings on verification failure;
             may initialize the cached model and logs only the exception type when it fails.
             Errors from initial finding collection propagate.
         """
-        findings = _collect_text_findings(text, password_policy=True, file=file, open_value_to_end=whole)
+        findings = _collect_text_findings(text, password_policy=True, file=file)
         if text_plan.enabled():  # the text model replaces the older verifier; an unscored line is redacted, never passed
             return text_plan.findings_for(text, path, findings)
         regex = [f for f in findings if f.evidence == EvidenceType.REGEX]
@@ -234,7 +231,7 @@ class Redactor:
             return findings
 
     def secret_values(self, text: str, findings: Optional[List[Finding]] = None, path: str = "",
-                      file: Optional[str] = None, whole: bool = True) -> dict:
+                      file: Optional[str] = None) -> dict:
         """
         Description: List every secret value in a text with its coarse type, the one place that turns findings into
             values to replace (the read tool and the egress gate both use it).
@@ -244,48 +241,34 @@ class Redactor:
                 _findings. A caller that must fail on a verifier error passes its own.
             path: The model path of the text.
             file: The real path of the file, for extension-dependent rules, or None.
-            whole: True when text is the whole text (see _findings).
         Output: {value: secret type}, longest values first. Whole private-key blocks (an unterminated block runs to the
             end of the text) are one value; an entropy token on a NAME=value line is cut down to the value (unless that
-            would leave under 8 characters). Detection errors propagate; UnterminatedPassword (a ValueError) is raised
-            when a private-key block runs across the line of an unterminated password value.
+            would leave under 8 characters). Detection errors propagate.
         """
         spans = {m.group(0): "private_key" for m in _PEM_BLOCK.finditer(text)}
-        for f in self._findings(text, path, file=file, whole=whole) if findings is None else findings:
+        for f in self._findings(text, path, file=file) if findings is None else findings:
             value = f.token or ""
             # Policy findings already contain the exact value, which may itself
             # contain '=' or ':'. Never mistake that prefix for a variable name.
-            stripped = value if f.type == "PASSWORD_ASSIGNMENT" or f.type.startswith("TEXT_MODEL") else _NAME_PREFIX.sub("", value, count=1)
+            stripped = value if f.type.startswith("TEXT_MODEL") else _NAME_PREFIX.sub("", value, count=1)
             if len(stripped) >= 8:  # never shrink a token like "abcd==" to "=", which would rewrite every "="
                 value = stripped
-            if f.category_reason == OPEN_VALUE_REASON:
-                # The open value hides everything from its line on. A key block that runs across that line would be
-                # replaced separately and leave a part of one of the two: refuse the text, as before the open value
-                # was hidden. (Single-line values of that line lie inside the token.)
-                # The same holds when the token also occurs earlier in the text: replacement takes the leftmost match and
-                # would leave the real tail.
-                cut = len(text.rstrip(_LINE_BREAKS)) - len(value)
-                if text.find(value) != cut or any(m.start() < cut < m.end() for m in _PEM_BLOCK.finditer(text)):
-                    raise UnterminatedPassword(f.line or 0, 0)
             if value.strip():
                 spans.setdefault(value, secret_type(f.category))
         return {value: spans[value] for value in sorted(spans, key=len, reverse=True)}  # a block swallows its own header
 
-    def redact(self, text: str, path: str = "", file: Optional[str] = None, whole: bool = True) -> str:
+    def redact(self, text: str, path: str = "", file: Optional[str] = None) -> str:
         """
         Description: Replace every detected secret everywhere it occurs while keeping the line
-            count, including entire private-key blocks and unterminated blocks through end of text,
-            and an unterminated quoted password value through end of text when the whole text is held.
+            count, including entire private-key blocks and unterminated blocks through end of text.
         Parameters:
             text: Text whose detected secret values should be replaced.
             path: The model path of the text.
             file: The real path of the file, for extension-dependent rules, or None.
-            whole: False for a piece of a file, which refuses an unterminated password value instead.
         Output: Redacted text with session-keyed placeholders; detection may initialize the model
-            or log a verification failure, and initial detection errors propagate (UnterminatedPassword
-            for a piece).
+            or log a verification failure, and initial detection errors propagate.
         """
-        return self._replace(text, self.secret_values(text, path=path, file=file, whole=whole))
+        return self._replace(text, self.secret_values(text, path=path, file=file))
 
     def _replace(self, text: str, values: dict) -> str:
         """
@@ -321,16 +304,14 @@ class Redactor:
         Parameters:
             path: the file.
             tick: called once per chunk (the hook passes its deadline check), or None.
-        Output: {value: secret type}, longest first. Raises what file_chunks raises, and UnterminatedPassword (a
-            ValueError) for a password value left open at the end of a chunk, since a piece is never the whole text.
+        Output: {value: secret type}, longest first. Raises what file_chunks raises.
         """
         values: dict = {}
         tail = ""
         for _, text in file_chunks(path):
             if tick is not None:
                 tick()
-            for value, stype in self.secret_values(tail + text, path=self._model_path(path), file=str(path),
-                                                   whole=False).items():
+            for value, stype in self.secret_values(tail + text, path=self._model_path(path), file=str(path)).items():
                 values.setdefault(value, stype)
             tail = "".join(text.splitlines(keepends=True)[-CONTEXT_LINES:])
         return {value: values[value] for value in sorted(values, key=len, reverse=True)}

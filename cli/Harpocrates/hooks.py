@@ -328,7 +328,7 @@ def _chunked_types(path: Path, redactor) -> Optional[list[str]]:
     try:
         for _, text in file_chunks(path):
             _tick()
-            found.update(_found(redactor, tail + text, _model_path(path), file=str(path), whole=False))
+            found.update(_found(redactor, tail + text, _model_path(path), file=str(path)))
             tail = "".join(text.splitlines(keepends=True)[-CONTEXT_LINES:])
     except TooLargeToScanError:
         return ["unscanned"]
@@ -348,7 +348,7 @@ def _model_path(path: Path) -> str:
     return text_plan.model_path(path) if text_plan.enabled() else ""
 
 
-def _found(redactor, text: str, path: str = "", file=None, whole: bool = True) -> list[str]:
+def _found(redactor, text: str, path: str = "", file=None) -> list[str]:
     """
     Description: Finds the secret types that redaction would replace in text. A placeholder already in the text (in
         docs or plans, for example) is not a finding; only placeholders that redaction adds count.
@@ -357,12 +357,11 @@ def _found(redactor, text: str, path: str = "", file=None, whole: bool = True) -
         text: Text to scan without printing its values.
         path: The model path of the text, or "".
         file: The real path of the file, for extension-dependent rules, or None (the gate and printed output).
-        whole: False for a piece of a file, which keeps refusing an unterminated password value.
     Output: Sorted list of the added placeholder types; "generic" if the text changed without a new type; [] if
-        unchanged. Detector errors propagate, including UnterminatedPassword for a piece.
+        unchanged. Detector errors propagate.
     """
     if file is not None:
-        redacted = redactor.redact(text, path, file=file, whole=whole)
+        redacted = redactor.redact(text, path, file=file)
     else:
         redacted = redactor.redact(text, path) if path else redactor.redact(text)  # a redactor without a path argument still works
     if redacted == text:

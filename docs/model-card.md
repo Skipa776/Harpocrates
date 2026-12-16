@@ -1,6 +1,6 @@
 # Model card: the Harpo text model (jev-vp)
 
-Harpo's detector is a set of rules plus this model. The rules recognise secrets with a fixed shape (cloud keys, tokens with a known prefix, private-key blocks) and raise an alarm on their own. Every other line that could hold a secret is given to the model, which answers with a score. A line at or above the threshold is treated as a secret and hidden whole.
+Harpo's detector is a set of rules plus this model. The rules recognise secrets with a fixed shape (cloud keys, tokens with a known prefix, private-key blocks) and raise an alarm on their own. Every other line that could hold a secret, every explicit password assignment included, is given to the model, which answers with a score. A line at or above the threshold is treated as a secret and hidden whole.
 
 A detector is not a guarantee. It misses secrets and it raises false alarms. The figures and the limits are below.
 
@@ -45,12 +45,13 @@ All figures are for release 1.5.0 as the installed package decides, not for a re
 
 | Detector | Precision | Recall | F1 | F2 | MCC | False-positive rate | TP / FP / FN |
 |---|---|---|---|---|---|---|---|
-| As installed (rules, model and the explicit-password alarm) | 0.587 | 0.969 | 0.731 | 0.857 | 0.717 | 0.088 | 1,025 / 721 / 33 |
-| Rules and model only | 0.745 | 0.968 | 0.842 | 0.913 | 0.828 | 0.043 | 1,024 / 350 / 34 |
+| As installed (rules or model) | 0.745 | 0.968 | 0.842 | 0.913 | 0.828 | 0.043 | 1,024 / 350 / 34 |
+| Rules alone | 0.902 | 0.130 | 0.228 | 0.157 | 0.321 | 0.002 | 138 / 15 / 920 |
+| Model alone | 0.746 | 0.964 | 0.841 | 0.911 | 0.827 | 0.042 | 1,020 / 347 / 38 |
 
-The model alone, as a ranker over the same units: PR-AUC 0.930, ROC-AUC 0.979. At the threshold: precision 0.746, recall 0.964. At recall 0.98 its precision is 0.42; at precision 0.80 its recall is 0.93.
+The model alone, as a ranker over the same units: PR-AUC 0.930, ROC-AUC 0.978. At recall 0.98 its precision is 0.42; at precision 0.80 its recall is 0.93; its best F1 at any threshold is 0.876. 98.8% of the credentials have a line that is given to the model, so no threshold can find more than that.
 
-The explicit-password alarm hides the value of every assignment to a name ending in `password`, `passwd` or `_pwd`, whatever the model says. CredData labels placeholder and test passwords as non-credentials, which is where most of its false alarms on this set come from. In 4 of the 2,588 files the alarm refuses the whole file because a quoted value is longer than 1,024 characters.
+**Explicit password assignments.** Earlier development versions hid the value of every assignment to a name ending in `password`, `passwd` or `_pwd`, whatever the model said. On this set that rule found one more credential and raised 371 more false alarms (precision 0.587, recall 0.969), mostly on placeholder and test passwords, so release 1.5.0 does not ship it. Such a line is always given to the model, and the model decides. A literal password that the model scores low is shown.
 
 The project's target is recall 0.98 with precision of at least 0.80. It is not met.
 
