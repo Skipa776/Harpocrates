@@ -1,0 +1,24 @@
+{
+ "beacon_round": 6732276,
+ "beacon_source": "url",
+ "beacon_time_utc": "2026-12-16T05:35:00Z",
+ "beacon_url": "https://api.drand.sh/8990e7a9aaed2ffed73dbd7092123d6f289930540d7651336225dc172e51b2ce/public/{round}",
+ "detector_identity": "{'identity': '0f3f02dd8cb528386190a7e320d655be679abe027ee3792d2ca706bb3fb80848', 'manifest': '2c807be30a9ac4994955dbd7af834055e8b10b67bd8e3435b860bb0f98c3a37a', 'rules': '69bacc5e1adcf2c4aafde5b4d0dda1fce48f5ea04e5eb87484e1ac6dc24053be', 'code': 'ee52332bd4fe276a18dc936b0ecd9d9705e5078b410aad805ce980487c9cabc9', 'engine': 'rust', 'versions': {'harpo': '1.5.0', 'onnxruntime': '1.31.1', 'tokenizers': '0.23.3', 'python': '3.12.3'}}",
+ "entry": 6,
+ "hashes": {
+  "families.py": "0d7fdc5189d8dae9bad2d16c91d56969f0f085d0252f662dfac8b05e81fd9891",
+  "generate.py": "a52bc78863b970e8f3328d05e0585788ce86f6fc7af1425773c96f961c8ee3cd",
+  "installed_decisions.py": "75c2c9d54110a75f4fdd9c523e2b803d20bf3c1a98b976a954cab7f713b1db15",
+  "model": "c2d4fefe515be002f5b288380faa27423103d2549548b7c9fbf178995558be99",
+  "redaction_check.py": "98848da40a096a46f39800bf5820a02a96892b89787a26d3b7d7b5586efaee48",
+  "registration": "8f9de90736a012f68330e79f457b02b31c17be3e37c1a71e34922d5c2e2ed172",
+  "release_test.py": "b7b914a4c7dff788632bcb97dc9263c22df12136380d7e488bc7ba8f2043d4c5",
+  "validation_manifest": "09670f46903c5a2f9ca589162e79d4f415764aa4c4d10b50bcfc84eacd215bbe"
+ },
+ "held_ledger_sha256": "6f90d5a38043be28c22ec5e3411369c51f81766c1b3b6ac9fe456320fd347816",
+ "kind": "freeze",
+ "replaces": null,
+ "utc": "2026-12-16T04:05:02Z",
+ "wheel_path": "/home/agent/projects/harpo-secrets-training/m99/out/release/frozen-1.5.0/harpo_scan-1.5.0-py3-none-any.whl",
+ "wheel_sha256": "5d27a292d321b8cd72fd628b526f9571b51f1a08d79c1206ea39577a798684c4"
+}
