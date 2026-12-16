@@ -146,24 +146,28 @@ def test_enough_time_left_starts_the_load(tmp_path: Path) -> None:
     assert results == [RowResult(SAFE, 0.0)] * 2
 
 
-def test_a_batch_that_would_cross_the_deadline_is_not_started(tmp_path: Path) -> None:
+def test_a_batch_that_would_cross_the_deadline_is_not_started(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # A made-up clock that only the batches move: a real sleep made this depend on the machine (a slow runner took
+    # over 0.3 s for a 0.2 s batch, so the second batch was rightly not started and the count differed).
+    from Harpocrates.ml import text_verifier
+
+    clock = {"now": 100.0}
+    monkeypatch.setattr(text_verifier, "time", type("Clock", (), {"monotonic": staticmethod(lambda: clock["now"])}))
     verifier = TextVerifier(folder=tmp_path, batch=8)
     verifier._session, verifier._tokenizer, verifier._threshold = object(), None, 0.5  # loaded already
 
     def batch_of_0_2_seconds(lines, part, path):
-        time.sleep(0.2)
+        clock["now"] += 0.2
         return [RowResult(SAFE, 0.0) for _ in part]
 
     verifier._run = batch_of_0_2_seconds
     lines = [f"value {i}" for i in range(40)]
-    deadline = time.monotonic() + 0.5
+    deadline = clock["now"] + 0.5
     results = verifier.score(lines, list(range(40)), "", deadline=deadline)
-    margin = deadline - time.monotonic()
     scored = [r for r in results if r.verdict == SAFE]
     assert len(scored) == 16 and len(results) == 40  # two batches fit: 0.2 s + 0.2 s, the third would end after 0.5 s
     assert all(r.reason == "timeout" for r in results[16:])
-    assert margin > -0.05, f"returned {-margin:.3f} s after the deadline"
-    print(f"\nbatch deadline margin: {margin:.3f} s before the deadline")
+    assert clock["now"] <= deadline  # it returned before the deadline
 
 
 def test_plan_past_the_deadline_is_review_with_the_timeout_note(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
