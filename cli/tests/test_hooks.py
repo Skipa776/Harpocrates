@@ -1063,6 +1063,8 @@ def test_fr_read_03_hook_agent_run_scan_prints_values_and_is_refused(repo, capsy
         code, out = _run(_bash(dirty, cmd), capsys)
         message = json.loads(out)["hookSpecificOutput"]["permissionDecisionReason"] if out else ""
         assert code == 0 and _denied(out) and token[:12] not in out, cmd
+        if str(dirty) in cmd and message.startswith("This command contains a detected literal secret"):
+            continue  # a random temp folder name (macOS) can itself be flagged as a secret, and that check runs first
         assert message == ("harpo scan prints secret values. Use mcp__harpo__scan_file (mcp__harpocrates__scan_file until "
                            "you re-run `harpo install`) or scan_text, which return findings without values."), cmd
     for cmd in with_each_name(["<bin> scan", "<bin> scan .", "<bin> scan src", "python -m Harpocrates.cli scan src",
