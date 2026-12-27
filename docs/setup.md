@@ -9,7 +9,7 @@ What this protects today, and what it doesn't, is in the [threat model](threat-m
 There are two install paths. Install the CLI (it includes the read tool and the hooks):
 
 ```bash
-pip install "harpo-scan[mcp]"       # CLI
+pip install "harpo-scan[mcp]>=1.5.1"   # CLI
 # or, for development from a clone (dev adds the test tools; see testing.md):
 pip install -e ".[dev,explain,mcp]"
 ```

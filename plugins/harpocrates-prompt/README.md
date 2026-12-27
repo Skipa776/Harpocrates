@@ -136,7 +136,7 @@ Harpo CLI hook, because it produces the verdict the card asks about. Install
 the CLI (it includes the read tool and the hooks):
 
 ```
-pip install "harpo-scan[mcp]"
+pip install "harpo-scan[mcp]>=1.5.1"
 harpo install
 ```
 

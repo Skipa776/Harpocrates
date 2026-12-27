@@ -2,7 +2,9 @@
 
 Harpo is a local secrets scanner and a set of redaction tools for AI coding agents. It combines signature rules, entropy/context candidates and a text model that is downloaded once and checked by hash (an older, smaller classifier ships in the package for `harpo scan` without that model). Its read tools replace detected values with placeholders; an optional localhost gate scans supported provider-bound requests.
 
-This checkout declares version **1.5.0**. Detection can miss secrets and report false alarms. Harpo is not a sandbox, and has not had an independent security audit.
+This checkout declares version **1.5.1**. Detection can miss secrets and report false alarms. Harpo is not a sandbox, and has not had an independent security audit.
+
+Release 1.5.1 is release 1.5.0 with one dependency bound: it requires `tokenizers` below 1.0, because version 1.0 of that library cannot load the text model. The detector is unchanged (same identity), so the figures measured for 1.5.0 apply.
 
 ## How it works
 
@@ -38,7 +40,7 @@ A hook call took 0.09 s at the median and 0.49 s at the 95th percentile on 1,014
 1. Install the package with the read tools:
 
    ```bash
-   python -m pip install "harpo-scan[mcp]>=1.5.0"
+   python -m pip install "harpo-scan[mcp]>=1.5.1"
    ```
 
 2. Write the agent setup and fetch the model:
@@ -62,7 +64,7 @@ A hook call took 0.09 s at the median and 0.49 s at the 95th percentile on 1,014
 
 5. Restart open agent sessions. To check the setup, put a made-up value under a name such as `db_password` in a file such as `settings.py` in an empty test project and ask the agent to show the file. The direct read should be refused, and the read tool should return a placeholder. Harpo can miss a made-up value. If the file is shown unchanged, run `harpo doctor` and try another value. Do not test with real secrets: a value Harpo misses goes to the provider.
 
-`harpo uninstall` removes what `harpo install` added. For a machine without network access, collect the package with its dependencies on a connected machine of the same system and Python version (`python -m pip download "harpo-scan[mcp]>=1.5.0"`), fetch the model archive from the same version's release page, install the Python packages from those files, then run `harpo install --model-from ARCHIVE`. The [setup guide](https://github.com/Skipa776/Harpocrates/blob/main/docs/setup.md) covers each step by hand, and [troubleshooting](https://github.com/Skipa776/Harpocrates/blob/main/docs/troubleshooting.md) covers common problems.
+`harpo uninstall` removes what `harpo install` added. For a machine without network access, collect the package with its dependencies on a connected machine of the same system and Python version (`python -m pip download "harpo-scan[mcp]>=1.5.1"`), fetch the model archive from the same version's release page, install the Python packages from those files, then run `harpo install --model-from ARCHIVE`. The [setup guide](https://github.com/Skipa776/Harpocrates/blob/main/docs/setup.md) covers each step by hand, and [troubleshooting](https://github.com/Skipa776/Harpocrates/blob/main/docs/troubleshooting.md) covers common problems.
 
 ## Scan a project
 

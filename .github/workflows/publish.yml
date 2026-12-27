@@ -1,5 +1,6 @@
 # Publishes harpo-scan, the harpocrates shim and prebuilt harpo-native wheels to PyPI on every v* tag push.
-# A manual run (workflow_dispatch) and a pull request that touches packaging build and check everything but publish nothing;
+# A manual run (workflow_dispatch), the weekly scheduled run and a pull request that touches packaging build and check
+# everything but publish nothing;
 # the publish job runs only on a tag.
 #
 # Uses OIDC trusted publishing — no PYPI_TOKEN secret required.
@@ -21,6 +22,8 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * 1"
   pull_request:
     paths:
       - ".github/workflows/publish.yml"
@@ -85,6 +88,20 @@ jobs:
           pip install --find-links dist "harpocrates==$VERSION"
           harpo scan cli/tests/fixtures/safe_file.txt --engine python
           harpocrates --version
+
+      - name: Install the text model from the release archive and run its self-test
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -o pipefail
+          curl -sSfL -o "$RUNNER_TEMP/harpo-model.zip" "https://github.com/Skipa776/Harpocrates/releases/download/v1.5.0/harpo-model-jev-vp-c2d4fefe515b.zip"
+          echo "2b7734db725d5c920e68bb29de4821a7a3d8917c36e368e7c4bf210b0af996bf  $RUNNER_TEMP/harpo-model.zip" | sha256sum -c -
+          python -m venv "$RUNNER_TEMP/model"
+          source "$RUNNER_TEMP/model/bin/activate"
+          pip install "$(ls dist/harpo_scan-*.whl)[mcp]"  # the wheel built here, never a copy from the index
+          pip show tokenizers onnxruntime
+          harpo model install --from "$RUNNER_TEMP/harpo-model.zip" | tee "$RUNNER_TEMP/model-install.txt"
+          grep -q "self-test 40 of 40" "$RUNNER_TEMP/model-install.txt"
 
       - uses: actions/upload-artifact@v4
         with:
