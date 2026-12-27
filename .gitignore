@@ -21,6 +21,7 @@ wheels/
 *.egg
 
 # Virtual environments
+bench/.creddata-work/
 .venv/
 venv/
 ENV/

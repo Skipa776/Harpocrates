@@ -217,11 +217,13 @@ def guarded_hook(python: str, *flags: str) -> str:
     return shlex.join(["sh", "-c", script, python])
 
 
-def claude_code_settings() -> dict:
+def claude_code_settings(fail_block: bool = False) -> dict:
     """
     Description: Build the Claude Code permissions and hooks, for ~/.claude/settings.json, that protect secret reads
         and state-directory edits.
-    Parameters: None
+    Parameters:
+        fail_block: Whether the PreToolUse hook entry also carries onFailure "block" and a 60-second timeout, which
+            Claude Code 2.1.295 or later reads; the post hooks never do.
     Output: Settings dictionary with root-anchored denies, allowed MCP tools, a guarded asking PreToolUse hook, and
         bare post and session hooks; writes nothing. The `//**/` anchor starts at the filesystem root, so a rule in
         user settings covers every project and any file outside the working directory.
@@ -233,6 +235,8 @@ def claude_code_settings() -> dict:
     # Content-aware: also blocks built-in reads of any other file that holds a secret (Harpocrates/hooks.py).
     # --ask: an edit of such a file prompts the user instead of being refused (reads are always refused, FR-READ-06).
     hook = {"type": "command", "command": guarded_hook(command, "--ask")}
+    if fail_block:  # the second barrier: a timed-out or crashed hook blocks the call (Claude Code 2.1.295 or later)
+        hook.update({"onFailure": "block", "timeout": 60})
     # --post records a Yes: PostToolUse/PostToolUseFailure fire only for an edit that ran, SessionEnd drops the grants.
     post = {"type": "command", "command": shlex.join([command, *python_flags(), "-m", "Harpocrates.hooks", "--post"])}
     edits = "Edit|MultiEdit|Write|NotebookEdit"
@@ -249,8 +253,9 @@ def codex_config_parts() -> tuple[str, str]:
         root and table sections.
     Parameters: None
     Output: Tuple of TOML root settings and tables; writes nothing. The profile limits only sandboxed shell commands,
-        not MCP reads, so safe_read still reads these paths. The PreToolUse hook refuses shell commands that would
-        print a file holding a secret, as Claude Code's does.
+        not MCP reads, so safe_read still reads these paths. The two read tools, safe_read and safe_grep, run without a
+        prompt and outside Codex's command sandbox, protected only by the detector; the scan tools still ask. The
+        PreToolUse hook refuses shell commands that would print a file holding a secret, as Claude Code's does.
     """
     command, args = mcp_server()
     files = "\n".join(f'"**/{name}" = "deny"' for name in SENSITIVE_FILES)
@@ -259,6 +264,12 @@ def codex_config_parts() -> tuple[str, str]:
     tables = f"""[mcp_servers.{MCP_NAME}]
 command = {json.dumps(command, ensure_ascii=False)}
 args = {json.dumps(args, ensure_ascii=False)}
+
+[mcp_servers.{MCP_NAME}.tools.safe_read]
+approval_mode = "approve"
+
+[mcp_servers.{MCP_NAME}.tools.safe_grep]
+approval_mode = "approve"
 
 [permissions.{MCP_NAME}]
 description = "Workspace access with secret-bearing files denied; read them through safe_read."

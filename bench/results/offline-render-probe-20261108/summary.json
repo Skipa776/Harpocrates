@@ -1,0 +1,38 @@
+{
+  "baseline": {
+    "exit_code": 0,
+    "observations": {
+      "ipv4": {
+        "created": false,
+        "errno": 1
+      },
+      "ipv6": {
+        "created": false,
+        "errno": 1
+      },
+      "unix": {
+        "created": true
+      }
+    },
+    "stderr": "",
+    "observations_complete": true
+  },
+  "filtered": {
+    "exit_code": 0,
+    "observations": {
+      "ipv4": {
+        "created": false,
+        "errno": 1
+      },
+      "ipv6": {
+        "created": false,
+        "errno": 1
+      },
+      "unix": {
+        "created": true
+      }
+    },
+    "stderr": "",
+    "observations_complete": true
+  }
+}

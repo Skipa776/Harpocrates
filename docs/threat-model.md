@@ -9,7 +9,7 @@ Facts about Claude Code and Codex were checked against their documentation on Se
 | Layer | Status | Covers |
 | --- | --- | --- |
 | Read tool (`safe_read`, `safe_grep`) | Shipped (M1) | Files the agent reads through it, once [setup](setup.md) denies the built-in reads. A content-aware hook also refuses built-in reads and shell reads of any file holding a secret, on Claude Code, and on Codex once you trust the hook in `/hooks`. |
-| Egress gate | Built on this branch (M2), not in a release yet. `harpo guard up` starts it and routes the agents to it | Every request sent to the API base URL the harness is pointed at, including shell output and tool results |
+| Egress gate | Implemented in this checkout. `harpo guard up` is the setup command; release distribution and live agent/provider behavior were not reverified in the 2026-11-08 documentation run. See [current evidence](benchmark.md). | Supported requests sent to the configured API base URL, including shell output and tool results |
 | Commit scanner | Shipped | Secrets on their way into git |
 
 Without the gate (v1.3.0, or `harpo guard down`), a secret the agent reaches by any route other than `safe_read` goes to the model. That includes a script that opens files itself, a path built from shell variables, and, on Codex before you trust the hook, any ordinarily named file that holds a token. That includes `env`, test output, a stack trace, `git log -p`, or a script that prints a file.

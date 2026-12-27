@@ -1,0 +1,1 @@
+{"model": "local-fixture", "max_tokens": 32, "messages": [{"role": "user", "content": "token = \"<<HARPO:api_token:1b41>>\"\n"}]}

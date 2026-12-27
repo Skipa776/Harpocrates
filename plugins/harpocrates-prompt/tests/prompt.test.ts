@@ -35,7 +35,11 @@ function world(
   draw?: (question: string) => Promise<void>,
 ) {
   const asked: Asked[] = []
-  on('tool.check', (_$, e) => (typeof verdict === 'function' ? verdict(e.tool) : verdict))
+  on('session.cwd', () => ({ value: '/work' }))
+  // $.ui.ask's own AskUserQuestion call passes the permission check too: the engine allows it.
+  on('tool.check', (_$, e) =>
+    e.tool === 'AskUserQuestion' ? { decision: 'allow' } : typeof verdict === 'function' ? verdict(e.tool) : verdict,
+  )
   on('tool.call', { tool: 'AskUserQuestion' }, async (_$, e) => {
     const q = e.questions[0]
     if (!q) return { deny: 'no question' }
@@ -144,7 +148,7 @@ test('a pre-rename ask opens our question under the new name', async ($, on) => 
   const w = world(on, ask(LEGACY_REASON), KEEP)
   await edit($)
   expect(w.asked).toEqual([
-    { question: 'Allow Claude to edit settings.py without secret protection?', header: 'Harpo', options: [KEEP, ALLOW] },
+    { question: 'Allow Claude to edit settings.py, which holds secrets?', header: 'Harpo', options: [KEEP, ALLOW] },
   ])
 })
 
@@ -155,7 +159,7 @@ test('a Harpo ask opens our question with the two options', async ($, on) => {
   await edit($)
   expect(w.asked).toEqual([
     {
-      question: 'Allow Claude to edit settings.py without secret protection?',
+      question: 'Allow Claude to edit settings.py, which holds secrets?',
       header: 'Harpo',
       options: [KEEP, ALLOW],
     },
@@ -312,7 +316,7 @@ test('every edit tool is drawn for, and a notebook through notebook_path', async
 test('the question and the deny text use the call\'s own path', async ($, on) => {
   const w = world(on, ask(reasonFor('a b/(c).env')), KEEP)
   const r = await edit($, './a b/(c).env')
-  expect(w.asked[0]?.question).toBe('Allow Claude to edit (c).env without secret protection?')
+  expect(w.asked[0]?.question).toBe('Allow Claude to edit (c).env, which holds secrets?')
   expect(r.reason).toBe(
     'The user kept ./a b/(c).env protected. Read it with mcp__harpo__safe_read; ask the user to make the edit.',
   )
@@ -392,10 +396,10 @@ for (const surface of ['terminal', 'desktop'] as const) {
       const { ui, has } = await card($, surface, question)
       for (const text of [
         /Harpo/,
-        /edit without secret protection/,
+        /edit a file that holds secrets/,
         /Edit\s+a\.env/,
         /Claude wants to edit a\.env, which contains secrets \(password\)\./,
-        /Allowing lets Claude read and edit this file with its built-in tools for the rest of this session; these values go to the model provider as-is\./,
+        /Allowing lets Claude read and edit this file with built-in tools this session\. Secrets the plugin recognizes stay hidden; others go to the provider as-is\./,
         /Claude can still read it with safe_read without this\./,
       ]) {
         expect(await has(text)).toBe(true)
@@ -436,7 +440,7 @@ test('the option descriptions are added to the engine dialog', async ($, on) => 
   await edit($)
   expect(seen).toEqual([
     { label: KEEP, description: 'Claude keeps using safe_read; the file stays unedited' },
-    { label: ALLOW, description: 'Built-in Read and Edit of this file, until the session ends' },
+    { label: ALLOW, description: 'Built-in Read and Edit of this file this session; recognized secrets stay hidden' },
   ])
 })
 
@@ -447,7 +451,7 @@ test('a dialog that is not ours is drawn by the engine untouched', async ($, on)
     surface: 'terminal',
     component: 'AskUserQuestion',
     viewport: { columns: 100, rows: 40 },
-    props: dialogProps('Allow Claude to edit foo without secret protection?'),
+    props: dialogProps('Allow Claude to edit foo, which holds secrets?'),
   } as never)
   expect((await ui.find({ type: 'Text', text: /Harpo/ })) !== undefined).toBe(false)
   await ui.unmount()
@@ -564,12 +568,15 @@ test('layout: the hint is the first thing to go, the full path survives while it
   expect(long.body).toContain('/my project/config/settings.py')
 })
 
-test('the card is never refused for size, whatever the path, kinds or width', async ($, on) => {
+// 96 mounted dialogs per segment kind, so each test stays inside the kit's 5 s on a loaded machine.
+for (const segment of ['/dir (x)/', '/文件夹/', '/🔒🔑/']) {
+test(`the card is never refused for size, whatever the path, kinds or width (${segment})`, async ($, on) => {
   on('ui.render', () => ({ type: 'engine', ref: 1 }))
   let reason = ''
   let isDrawn = false
   let columns = 80
-  on('tool.check', () => ask(reason))
+  on('session.cwd', () => ({ value: '/work' }))
+  on('tool.check', (_$, e) => (e.tool === 'AskUserQuestion' ? { decision: 'allow' } : ask(reason)))
   on('tool.call', { tool: 'AskUserQuestion' }, async (_$, e) => {
     const q = e.questions[0]
     if (!q) return { deny: 'no question' }
@@ -580,12 +587,11 @@ test('the card is never refused for size, whatever the path, kinds or width', as
       viewport: { columns, rows: 40 },
       props: dialogProps(q.question),
     } as never)
-    isDrawn = (await ui.find({ type: 'Text', text: /edit without secret protection/ })) !== undefined
+    isDrawn = (await ui.find({ type: 'Text', text: /edit a file that holds secrets/ })) !== undefined
     await ui.unmount()
     return { result: { questions: e.questions, answers: { [q.question]: KEEP } } }
   })
   const refused: string[] = []
-  for (const segment of ['/dir (x)/', '/文件夹/', '/🔒🔑/']) {
    for (const depth of [0, 3, 15, 50]) {
     for (const kinds of ['password', 'unscanned (over the size limit)', Array(20).fill('api_token').join(', ')]) {
       for (const width of [30, 50, 80, 200]) {
@@ -599,7 +605,7 @@ test('the card is never refused for size, whatever the path, kinds or width', as
         }
       }
     }
-  }
    }
   expect(refused).toEqual([])
 })
+}

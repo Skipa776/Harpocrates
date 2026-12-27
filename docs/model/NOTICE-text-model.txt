@@ -1,0 +1,14 @@
+Harpo text model "jev-vp" (file jev_vp_final_s42.fp32.onnx, with tokenizer.json and model_config.json)
+
+This model was produced by the Harpocrates project by fine-tuning the encoder of
+knowledgator/gliclass-edge-v3.0 (Apache License 2.0), which builds on jhu-clsp/ettin-encoder-32m (MIT License).
+The weights were changed by that fine-tuning and exported to ONNX; tokenizer.json is the tokenizer file of
+knowledgator/gliclass-edge-v3.0, unchanged.
+
+Training data: Samsung CredData (Apache License 2.0), whose credential values are obfuscated by its authors.
+Rules ported from Samsung CredSweeper 1.19.6 (MIT License) ship with the scanner, not in this archive.
+
+The model files are distributed under the Apache License 2.0 (see LICENSE-APACHE-2.0.txt in this archive).
+The Harpocrates code is distributed under the MIT License.
+
+A detector, not a guarantee: it misses secrets and raises false alarms. Figures and limits: docs/model-card.md.

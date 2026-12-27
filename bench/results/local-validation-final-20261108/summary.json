@@ -1,0 +1,57 @@
+{
+  "created_utc": "2026-11-08T03:11:12.470342+00:00",
+  "scope": "local harness/media/diff validation; no corpus, HTTP, agent or browser run",
+  "checks": [
+    {
+      "command": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "bench/tests",
+        "-v"
+      ],
+      "exit_code": 0,
+      "output": "check-1.txt"
+    },
+    {
+      "command": [
+        "python3",
+        "scripts/check_demo_gifs.py",
+        "docs/blog/assets/scanner-flow.gif",
+        "docs/blog/assets/redaction-flow.gif"
+      ],
+      "exit_code": 0,
+      "output": "check-2.txt"
+    },
+    {
+      "command": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "exit_code": 0,
+      "output": "check-3.txt"
+    },
+    {
+      "command": [
+        "git",
+        "diff",
+        "--exit-code",
+        "--",
+        "cli/Harpocrates",
+        "core",
+        "plugins"
+      ],
+      "exit_code": 0,
+      "output": "check-4.txt"
+    }
+  ],
+  "test_count": 10,
+  "synthetic_assertions": 7,
+  "request_body_file_hashes_verified": {
+    "request-before.json": "c5c01be7e5da0c7d40d99a19375bf1aa94c63e6def900429dcc467e6d3cd7ee0",
+    "request-after-scan.json": "0e281aaad919f6235ca2df2f8388ae044d9db5c5eeaf7dfe85f9885c07f2c95c"
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "repository": {
+    "url": "https://github.com/Skipa776/Harpocrates",
+    "provider": "github",
+    "revision": "fd57be34b2fa9f48e773ef8a1b65b6f17760cc6c",
+    "link_mode": "local-only"
+  },
+  "components": {
+    "plugin": [
+      {
+        "path": "plugins/harpocrates-prompt/hooks/register.tsx"
+      }
+    ],
+    "hook": [
+      {
+        "path": "cli/Harpocrates/hooks.py"
+      }
+    ],
+    "agent": [
+      {
+        "path": "docs/threat-model.md"
+      }
+    ],
+    "mcp": [
+      {
+        "path": "cli/Harpocrates/mcp/server.py"
+      }
+    ],
+    "files": [
+      {
+        "path": "cli/Harpocrates/read.py"
+      }
+    ],
+    "gate": [
+      {
+        "path": "cli/Harpocrates/gate/request_scan.py"
+      }
+    ],
+    "provider": [
+      {
+        "path": "cli/Harpocrates/gate/headers.py"
+      }
+    ]
+  },
+  "verification": "Manually inspected source; automatic Archify Git validation failed with spawnSync git EPERM despite Git status 0. Companion rendering input preserves topology."
+}

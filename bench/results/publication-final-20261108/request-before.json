@@ -1,0 +1,1 @@
+{"model": "local-fixture", "max_tokens": 32, "messages": [{"role": "user", "content": "token = \"ghp_BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\"\n"}]}

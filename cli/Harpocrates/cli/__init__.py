@@ -226,6 +226,21 @@ def _scan_paths(paths: List[Path], *, history: bool, recursive: bool, memory_cap
     )
 
 
+def _text_model_id() -> str:
+    """
+    Description: Name the installed text model by the first 12 hex characters of its file's SHA-256 in the manifest.
+    Parameters: None
+    Output: The 12-character prefix, or "unknown" when the manifest cannot be read or has no entry for the model file.
+    """
+    from Harpocrates.ml import text_verifier
+
+    try:
+        manifest = json.loads(text_verifier.MANIFEST.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return "unknown"
+    return str(manifest.get(text_verifier.MODEL, "unknown"))[:12]
+
+
 def _print_findings_table(result: ScanResult, show_secrets: bool) -> None:
     """
     Description: Print scan findings as a table, most severe first, then the totals.
@@ -402,6 +417,21 @@ def scan(
         )
         raise typer.Exit(code=2)
 
+    from Harpocrates.ml import text_plan, text_verifier
+
+    # Text mode: the product's rules plus text model, when the model folder is installed.
+    text_mode = text_plan.enabled() and text_verifier.model_dir().is_dir()
+    if text_mode and explain:
+        error_console.print(
+            "--explain needs the older verifier; it is not available with the text model", markup=False,
+            soft_wrap=True)
+        raise typer.Exit(code=2)
+    if text_mode and engine == "rust":
+        error_console.print(
+            "--engine rust is not available with the text model; the Rust rules run in process when "
+            "harpo-native is installed", markup=False, soft_wrap=True)
+        raise typer.Exit(code=2)
+
     if engine == "rust":
         from Harpocrates.core.rust_backend import RustScannerBackend, RustScannerError
 
@@ -420,17 +450,38 @@ def scan(
 
     # The shipped model always runs. Fail closed: without it, regex and entropy alone would pass
     # secrets the model is there to catch.
-    from Harpocrates.ml.onnx_verifier import OnnxVerifier
+    verifier = None
+    if not text_mode:
+        if text_plan.enabled():
+            error_console.print("legacy verifier: text model not installed (run `harpo model install`)",
+                                markup=False, soft_wrap=True)
+        from Harpocrates.ml.onnx_verifier import OnnxVerifier
 
-    try:
-        verifier = OnnxVerifier(layer="commit", lazy_load=False)
-    except Exception as e:
-        error_console.print(f"[red]✗[/red] ML model could not be loaded: {e}")
-        raise typer.Exit(code=2) from e
+        try:
+            verifier = OnnxVerifier(layer="commit", lazy_load=False)
+        except Exception as e:
+            error_console.print(f"[red]✗[/red] ML model could not be loaded: {e}")
+            raise typer.Exit(code=2) from e
 
     result = _scan_paths(paths, history=history, recursive=recursive, memory_cap=memory_cap,
                          ignore_patterns=ignore_patterns, verifier=verifier, ml_threshold=ml_threshold,
                          engine=cast(ScanEngine, engine))
+
+    if text_mode and not history:
+        outcome = text_plan.scan_findings(result.findings)
+        result.findings = outcome.findings
+        if outcome.load_failed:
+            error_console.print("text model could not be loaded: run `harpo model install`", markup=False,
+                                soft_wrap=True)
+            raise typer.Exit(code=2)
+        for blocked in outcome.blocked_files:
+            error_console.print(
+                f"could not place a finding in {blocked}: treat the file as holding a secret", markup=False,
+                soft_wrap=True)
+        if outcome.blocked_files:
+            raise typer.Exit(code=2)
+        error_console.print(f"verifier: text model {_text_model_id()}, {outcome.rows} rows scored",
+                            markup=False, soft_wrap=True)
 
     # Handle errors
     if result.errors:
@@ -526,20 +577,27 @@ def setup(
         raise typer.Exit(code=2) from exc
 
 
-def _install_run(remove: bool, claude_code: bool, codex: bool, dry_run: bool) -> None:
+def _install_run(remove: bool, claude_code: bool, codex: bool, dry_run: bool,
+                 model_from: Optional[str] = None, no_model: bool = False) -> None:
     """
     Description: Choose explicit or detected harness targets and run installation or removal with a
-        rendered report.
+        rendered report. An install also installs the text model unless it is skipped.
     Parameters:
         remove: Whether to uninstall instead of install.
         claude_code: Whether Claude Code was explicitly selected.
         codex: Whether Codex CLI was explicitly selected.
         dry_run: Whether to preview changes.
-    Output: None on success; prints reports and raises typer.Exit with code 1 for no detected target
-        or failed reports. May write configuration, backups, and ownership state or invoke Claude
-        through installation helpers; unhandled helper errors propagate.
+        model_from: None for the release archive; otherwise the text model source (see harpo model install).
+        no_model: Whether to skip the text model step.
+    Output: None on success; prints reports and raises typer.Exit with code 1 for no detected target,
+        failed reports or a failed text model install. May write configuration, backups, ownership state and
+        the text model folder, or invoke Claude through installation helpers; unhandled helper errors propagate.
     """
+    import os
+
+    from Harpocrates import envvars
     from Harpocrates import install as _install
+    from Harpocrates.ml import text_store
 
     targets = [t for t, wanted in (("claude-code", claude_code), ("codex", codex)) if wanted]
     if not targets:
@@ -551,6 +609,38 @@ def _install_run(remove: bool, claude_code: bool, codex: bool, dry_run: bool) ->
     typer.echo(_install.render(reports, dry_run, remove))  # plain echo: rich would eat [brackets] as markup
     if _install.failed(reports):
         raise typer.Exit(code=1)
+    try:  # an unusable state folder holds no model: the lines below say so, the install step reports the cause
+        if remove:  # only the folder's existence: a status check would hash the whole 130 MB model
+            folder = text_store.peek_install_dir()  # touches nothing
+            present = os.path.lexists(folder)
+        else:
+            installed = text_store.status()["installed"]  # writes nothing: a dry run must not create or migrate the state folder
+    except (StateDirUnusableError, OSError):
+        present = installed = False
+    if remove:
+        if not dry_run and present:
+            typer.echo(f"The text model stays in {_tilde(folder)}: "
+                       "remove it with `harpo model remove`.")
+        return
+    skip = no_model or envvars.getenv("INSTALL_MODEL") == "0"
+    missing = "Text model not installed; reads of files with candidate lines will be refused; run `harpo model install`."
+    if dry_run:
+        if skip:
+            return
+        if installed:
+            typer.echo("Text model: already installed")
+        else:
+            typer.echo(f"Text model: would be installed from {model_from or text_store.default_url()}")
+        return
+    if skip:
+        if not installed:
+            typer.echo(missing)
+        return
+    try:
+        _echo_model(text_store.install(model_from))
+    except (text_store.StoreError, StateDirUnusableError) as exc:
+        typer.echo(f"{missing} ({exc})", err=True)
+        raise typer.Exit(code=1)
 
 
 @app.command("install", help=(
@@ -561,18 +651,24 @@ def install_cmd(
     claude_code: bool = typer.Option(False, "--claude-code", help="Install for Claude Code."),
     codex: bool = typer.Option(False, "--codex", help="Install for Codex CLI."),
     dry_run: bool = typer.Option(False, "--dry-run", help="Show what would change; write and run nothing."),
+    no_model: bool = typer.Option(False, "--no-model", help="Do not install the text model."),
+    model_from: Optional[str] = typer.Option(
+        None, "--model-from", metavar="SOURCE", help="Install the text model from SOURCE (see harpo model install)."),
 ) -> None:
     """
     Description: Install the read-tool setup into the selected or detected harness configuration
-        (FR-INSTALL-01). With no harness flag, every detected harness is used.
+        (FR-INSTALL-01) and the text model (FR-MODEL). With no harness flag, every detected harness is used.
     Parameters:
         claude_code: Whether to explicitly select Claude Code.
         codex: Whether to explicitly select Codex CLI.
         dry_run: Whether to show proposed changes without applying them.
-    Output: None on success; prints reports, may update harness files and MCP registration, and raises
-        typer.Exit with code 1 for missing targets or failed reports. Installation errors may propagate.
+        no_model: Whether to skip the text model step.
+        model_from: None for the release archive; otherwise a zip file, a folder, or an https:// or loopback http:// URL.
+    Output: None on success; prints reports, may update harness files and MCP registration, installs the text model,
+        and raises typer.Exit with code 1 for missing targets, failed reports or a failed text model install.
+        Installation errors may propagate.
     """
-    _install_run(False, claude_code, codex, dry_run)
+    _install_run(False, claude_code, codex, dry_run, model_from=model_from, no_model=no_model)
 
 
 @app.command("uninstall", help=(
@@ -726,6 +822,86 @@ guard_app = typer.Typer(help="Route Claude Code and Codex through the egress gat
                         no_args_is_help=True)
 app.add_typer(guard_app, name="guard")
 
+model_app = typer.Typer(help="Install, check or remove the text model.", no_args_is_help=True)
+app.add_typer(model_app, name="model")
+
+
+def _tilde(path: Path) -> str:
+    """
+    Description: Shows a path relative to the user's home folder when it lies inside it.
+    Parameters:
+        path: the path to show.
+    Output: The path text with the home folder replaced by ~. No side effects.
+    """
+    from Harpocrates import paths
+
+    home = str(paths.home())
+    text = str(path)
+    return "~" + text[len(home):] if text.startswith(home + "/") else text
+
+
+def _echo_model(outcome: str) -> None:
+    """
+    Description: Prints the one-line result of a text model install, naming the model version.
+    Parameters:
+        outcome: "installed" or "already installed", as returned by text_store.install().
+    Output: None; prints to stdout. Loads no model.
+    """
+    import json
+
+    from Harpocrates.ml import text_store
+
+    short = text_store.expected()[text_store.MODEL][:12]
+    if outcome == "installed":
+        rows = len(json.loads(text_store.SELFTEST.read_text(encoding="utf-8"))["rows"])
+        typer.echo(f"Text model installed: 3 files verified (model {short}), self-test {rows} of {rows}.")
+        typer.echo("Restart running agent sessions, the Harpo gate and the MCP server so that they load the model.")
+    else:
+        typer.echo(f"Text model already installed (model {short}).")
+
+
+@model_app.command("install", help="Download or copy the text model into the state folder and self-test it.")
+def model_install_cmd(
+    model_from: Optional[str] = typer.Option(
+        None, "--from", metavar="SOURCE",
+        help="A zip file, a folder, or an https:// or loopback http:// URL, instead of the release archive."),
+) -> None:
+    """
+    Description: Installs the text model from the release archive or from SOURCE, verifies its three files and runs
+        the self-test (FR-MODEL). An intact installation is left as it is.
+    Parameters:
+        model_from: None for the release archive; otherwise a zip file, a folder holding the three files, or an https://
+            or loopback http:// URL.
+    Output: Prints one result line on stdout. On failure prints a message on stderr and raises typer.Exit with code 1.
+        Writes only the text model folder in the state folder.
+    """
+    from Harpocrates.ml import text_store
+
+    try:
+        _echo_model(text_store.install(model_from))
+    except (text_store.StoreError, StateDirUnusableError) as exc:
+        typer.echo(f"Text model not installed: {exc}", err=True)
+        raise typer.Exit(code=1)
+
+
+@model_app.command("remove", help="Delete the installed text model.")
+def model_remove_cmd() -> None:
+    """
+    Description: Deletes the installed text model folder (FR-MODEL). Other files are not touched.
+    Parameters:
+        None: removes the text model folder in the state folder only.
+    Output: Prints what it removed, or that nothing was installed; exit code 0 in both cases. Writes nothing else.
+    """
+    from Harpocrates.ml import text_store
+
+    try:
+        where = _tilde(text_store.install_dir())
+        removed = text_store.remove()
+    except StateDirUnusableError as exc:
+        typer.echo(f"Text model not removed: {exc}", err=True)
+        raise typer.Exit(code=1)
+    typer.echo(f"Removed the text model from {where}." if removed else "No text model installed; nothing to remove.")
+
 
 @guard_app.command("up", help=(
     "Start the gate in the background with a new token and route each harness to it. "
@@ -845,6 +1021,25 @@ def proof_cmd(
                    else f"Chain verifies: {len(result.entries)} entries.")
     if result.problem:
         raise typer.Exit(code=1)
+
+
+@app.command("private-claude", context_settings={"allow_extra_args": True, "ignore_unknown_options": True},
+             help="Run Claude with native prompt/session persistence disabled and the Harpo protection hook. "
+                  "Does not erase existing records or suppress terminal/third-party logs.")
+def private_claude(ctx: typer.Context) -> None:
+    """
+    Description: Launch Claude with invocation-local persistence controls and the protection hook.
+    Parameters:
+        ctx: Typer context holding the remaining Claude CLI arguments.
+    Output: Exits with Claude's status, or 2 for invalid launcher arguments. Does not erase records.
+    """
+    from Harpocrates.private_claude import launch
+
+    try:
+        raise typer.Exit(launch(list(ctx.args)))
+    except ValueError as exc:
+        error_console.print(str(exc))
+        raise typer.Exit(2)
 
 
 def main() -> None:

@@ -1,7 +1,7 @@
 {
   "name": "harpocrates-prompt",
-  "version": "1.1.0",
-  "description": "Asks about Harpo edit-without-secret-protection prompts in a styled card: the file, the secret kinds and what allowing means, above a Keep secrets protected / Allow edits this session choice.",
+  "version": "1.2.0",
+  "description": "Keeps the secret values it recognizes out of Claude Code prompt history, transcripts, the paste cache, saved permission rules and model requests (see the README for the channels it cannot reach), and asks about Harpo edit prompts in a styled card.",
   "author": { "name": "Skipa776" },
   "homepage": "https://github.com/Skipa776/harpocrates",
   "repository": "https://github.com/Skipa776/harpocrates",

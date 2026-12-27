@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import os
 import re
 import struct
 import sys
@@ -638,6 +639,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--run-id", default=None)
     parser.add_argument("--timeout", type=int, default=runner.AGENT_TIMEOUT)
     args = parser.parse_args(argv)
+    if os.environ.get("HARPO_E2E_MODEL"):
+        os.environ["HARPO_TEXT_MODEL_DIR"] = os.environ["HARPO_E2E_MODEL"]
     run_id = args.run_id or f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-gate-e2e-{args.suite}-s{args.seed}"
     data, path = run_suite(args.suite, args.seed, args.out_dir, run_id, args.timeout)
     for r in data["scenarios"]:

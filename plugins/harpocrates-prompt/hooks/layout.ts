@@ -14,10 +14,10 @@ export const MAX_ROWS = 13
 export const ROW_COLUMNS = 40
 
 export const TITLE = '🔒 Harpo'
-export const SUBTITLE = ' — edit without secret protection'
+export const SUBTITLE = ' — edit a file that holds secrets'
 export const SUBAGENT = ' · from a subagent'
 export const NOTE =
-  'Allowing lets Claude read and edit this file with its built-in tools for the rest of this session; these values go to the model provider as-is.'
+  'Allowing lets Claude read and edit this file with built-in tools this session. Secrets the plugin recognizes stay hidden; others go to the provider as-is.'
 export const HINT = 'Claude can still read it with safe_read without this.'
 
 const BODY_BEFORE = 'Claude wants to edit '

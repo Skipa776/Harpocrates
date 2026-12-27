@@ -1,0 +1,20 @@
+{
+  "created_utc": "2026-11-08T02:33:33.652153+00:00",
+  "scope": "production scan-step and read-tool functions; synthetic regex fixture",
+  "checks": {
+    "input_contains_canary": true,
+    "safe_read_removed_canary": true,
+    "scan_step_removed_canary": true,
+    "auth_header_builder_preserves_auth": true,
+    "duplicate_json_key_blocked": true,
+    "noncredential_header_secret_blocked": true
+  },
+  "forward_body_sha256": "05917938691bc373b12f587199e8e5bff952efdb94b4be451099eaf04dfa9572",
+  "duplicate_key_reason": "HARPO-BLOCK-PARSE",
+  "header_secret_reason": "HARPO-BLOCK-HEADER-SECRET",
+  "ambiguous_candidate_result": "HARPO-BLOCK-SCAN-ERROR",
+  "model_inference": "not exercised; ONNX dependencies unavailable",
+  "http_receiver": "not tested: socket creation denied with PermissionError EPERM",
+  "claude_transcript_and_permission_preview": "not tested: Claude worker Bash sandbox cannot start",
+  "lm_studio": "pending user-run experiment outside VM"
+}

@@ -32,10 +32,25 @@ fn patterns() -> Vec<(&'static str, String)> {
     crate::patterns()
 }
 
+/// Whether a line is a model row by the pattern rules; `previous` is the line before it.
+#[pyfunction]
+#[pyo3(signature = (line, previous=None))]
+fn model_row(line: &str, previous: Option<&str>) -> PyResult<bool> {
+    crate::model_row(line, previous).map_err(|error| PyRuntimeError::new_err(error.to_string()))
+}
+
+/// Every model-row pattern by its Python name, so Python can check it runs the same rules.
+#[pyfunction]
+fn model_row_patterns() -> Vec<(&'static str, String)> {
+    crate::model_row_patterns()
+}
+
 #[pymodule]
 fn harpo_native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(scan_line, module)?)?;
     module.add_function(wrap_pyfunction!(patterns, module)?)?;
+    module.add_function(wrap_pyfunction!(model_row, module)?)?;
+    module.add_function(wrap_pyfunction!(model_row_patterns, module)?)?;
     module.add("PROTOCOL_VERSION", crate::PROTOCOL_VERSION)?;
     Ok(())
 }

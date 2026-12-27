@@ -1,0 +1,50 @@
+{
+  "baseline": {
+    "command": [
+      "/usr/bin/python3",
+      "-c",
+      "<PROBE in bench/check_offline_render.py>"
+    ],
+    "exit_code": 0,
+    "observations": {
+      "ipv4": {
+        "created": false,
+        "errno": 1
+      },
+      "ipv6": {
+        "created": false,
+        "errno": 1
+      },
+      "unix": {
+        "created": true
+      }
+    },
+    "stderr": ""
+  },
+  "filtered": {
+    "command": [
+      "/usr/bin/python3",
+      "/home/agent/projects/Harpocrates/scripts/offline_exec.py",
+      "/usr/bin/python3",
+      "-c",
+      "<PROBE in bench/check_offline_render.py>"
+    ],
+    "exit_code": 0,
+    "observations": {
+      "ipv4": {
+        "created": false,
+        "errno": 1
+      },
+      "ipv6": {
+        "created": false,
+        "errno": 1
+      },
+      "unix": {
+        "created": true
+      }
+    },
+    "stderr": ""
+  },
+  "effective_restriction_passed": true,
+  "causal_limitation": "A baseline that already denies network sockets cannot isolate the wrapper's causal effect. Inherited descriptors and alternate kernel interfaces are not tested."
+}

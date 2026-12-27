@@ -1,0 +1,36 @@
+{
+  "repository": {
+    "url": "https://github.com/Skipa776/Harpocrates",
+    "provider": "github",
+    "revision": "fd57be34b2fa9f48e773ef8a1b65b6f17760cc6c",
+    "link_mode": "local-only"
+  },
+  "components": {
+    "files": [
+      {
+        "path": "cli/Harpocrates/core/scanner.py"
+      }
+    ],
+    "cli": [
+      {
+        "path": "cli/Harpocrates/cli/__init__.py"
+      }
+    ],
+    "rules": [
+      {
+        "path": "cli/Harpocrates/core/detector.py"
+      }
+    ],
+    "onnx": [
+      {
+        "path": "cli/Harpocrates/ml/onnx_verifier.py"
+      }
+    ],
+    "report": [
+      {
+        "path": "cli/Harpocrates/core/result.py"
+      }
+    ]
+  },
+  "verification": "Manually inspected source; automatic Archify Git validation failed with spawnSync git EPERM despite Git status 0. Companion rendering input preserves topology."
+}

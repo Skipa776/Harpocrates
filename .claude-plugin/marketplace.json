@@ -6,7 +6,7 @@
     {
       "name": "harpocrates-prompt",
       "source": "./plugins/harpocrates-prompt",
-      "description": "A styled Claude Code dialog for Harpocrates edit-without-secret-protection prompts."
+      "description": "Keeps secret values out of Claude Code history, transcripts and requests, and draws the Harpo edit prompt as a styled card."
     }
   ]
 }

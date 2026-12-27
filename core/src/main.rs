@@ -1,6 +1,6 @@
 use harpocrates_rust_scanner::{
-    BatchScanRequest, DirectoryScanRequest, ScanOptions, patterns, scan_batch, scan_directory,
-    scan_file, scan_text,
+    BatchScanRequest, DirectoryScanRequest, ScanOptions, model_rows_batch, patterns, scan_batch,
+    scan_directory, scan_file, scan_text,
 };
 use serde::Serialize;
 use std::env;
@@ -65,6 +65,15 @@ fn run() -> Result<(), String> {
             let response = scan_batch(request).map_err(|error| error.to_string())?;
             write_output(&response)?;
         }
+        "model-rows" => {
+            if args.next().is_some() {
+                return Err(usage());
+            }
+            let request: BatchScanRequest = serde_json::from_reader(io::stdin())
+                .map_err(|error| format!("failed to decode batch request: {error}"))?;
+            let response = model_rows_batch(request).map_err(|error| error.to_string())?;
+            write_output(&response)?;
+        }
         "scan-directory" => {
             if args.next().is_some() {
                 return Err(usage());
@@ -91,6 +100,6 @@ fn write_output(value: &impl Serialize) -> Result<(), String> {
 }
 
 fn usage() -> String {
-    "usage: harpocrates-rust-scanner scan-text [--file PATH] | scan-file PATH [--memory-cap N] | scan-batch | scan-directory | patterns"
+    "usage: harpocrates-rust-scanner scan-text [--file PATH] | scan-file PATH [--memory-cap N] | scan-batch | model-rows | scan-directory | patterns"
         .to_owned()
 }

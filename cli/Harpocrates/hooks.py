@@ -307,7 +307,7 @@ def _types(path: Path, redactor, grep_args: Optional[dict] = None) -> Optional[l
         text = _read_text(path)
     except ValueError:  # binary: images and PDFs pass, as FR-GATE-07 sets for the gate
         return None
-    return _found(redactor, text)
+    return _found(redactor, text, _model_path(path), file=str(path))
 
 
 def _chunked_types(path: Path, redactor) -> Optional[list[str]]:
@@ -328,24 +328,42 @@ def _chunked_types(path: Path, redactor) -> Optional[list[str]]:
     try:
         for _, text in file_chunks(path):
             _tick()
-            found.update(_found(redactor, tail + text))
+            found.update(_found(redactor, tail + text, _model_path(path), file=str(path)))
             tail = "".join(text.splitlines(keepends=True)[-CONTEXT_LINES:])
     except TooLargeToScanError:
         return ["unscanned"]
     return sorted(found)
 
 
-def _found(redactor, text: str) -> list[str]:
+def _model_path(path: Path) -> str:
+    """
+    Description: The path the text model is given for a file: inside its repository, never absolute.
+    Parameters:
+        path: the file being checked.
+    Output: A relative path with forward slashes, at most 120 characters; "" only when a test has switched the text
+        model off. Reads the file system to find the repository root; no other side effect.
+    """
+    from Harpocrates.ml import text_plan
+
+    return text_plan.model_path(path) if text_plan.enabled() else ""
+
+
+def _found(redactor, text: str, path: str = "", file=None) -> list[str]:
     """
     Description: Finds the secret types that redaction would replace in text. A placeholder already in the text (in
         docs or plans, for example) is not a finding; only placeholders that redaction adds count.
     Parameters:
         redactor: Object whose redact method transforms source text.
         text: Text to scan without printing its values.
+        path: The model path of the text, or "".
+        file: The real path of the file, for extension-dependent rules, or None (the gate and printed output).
     Output: Sorted list of the added placeholder types; "generic" if the text changed without a new type; [] if
         unchanged. Detector errors propagate.
     """
-    redacted = redactor.redact(text)
+    if file is not None:
+        redacted = redactor.redact(text, path, file=file)
+    else:
+        redacted = redactor.redact(text, path) if path else redactor.redact(text)  # a redactor without a path argument still works
     if redacted == text:
         return []
     grown = Counter(kind for kind, _ in placeholders(redacted)) - Counter(kind for kind, _ in placeholders(text))
@@ -402,6 +420,11 @@ def _deny(reason: str) -> int:
         reason: Refusal explanation that must not contain secret values.
     Output: Integer zero; prints deny JSON on stdout, with output errors propagated.
     """
+    try:
+        from Harpocrates.ml import text_plan
+        reason = f"{reason} {text_plan.review_note()}" if text_plan.review_note() else reason
+    except Exception:  # a refusal stays a refusal whatever happens here
+        pass
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                              "permissionDecisionReason": reason}}))
     return 0
@@ -414,6 +437,11 @@ def _ask(reason: str) -> int:
         reason: Approval explanation that must not contain secret values.
     Output: Integer zero; prints ask JSON on stdout, with output errors propagated.
     """
+    try:
+        from Harpocrates.ml import text_plan
+        reason = f"{reason} {text_plan.review_note()}" if text_plan.review_note() else reason
+    except Exception:  # the prompt is still shown whatever happens here
+        pass
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask",
                                              "permissionDecisionReason": reason}}))
     return 0
@@ -1585,6 +1613,9 @@ def _bash(command: str, cwd: Path) -> int:
 
     if allowlist.touches(command, cwd):
         return _deny(STATE_REFUSAL)
+    if Redactor().redact(command) != command:
+        return _deny("This command contains a detected literal secret. Use a named secret reference instead. "
+                     "Do not save a permission rule containing the value. A hook cannot erase earlier transcripts.")
     env_reason = _check_env(command)
     if env_reason:
         return _deny(env_reason)
@@ -1631,6 +1662,11 @@ def decide(raw: str, ask: bool = False) -> int:
     """
     global _deadline, _can_ask, _session
     _deadline = time.monotonic() + BUDGET
+    try:
+        from Harpocrates.ml import text_plan
+        text_plan.deadline = _deadline
+    except Exception:  # the decision must still be made and printed
+        pass
     try:
         event = json.loads(raw)
         _session = event.get("session_id")

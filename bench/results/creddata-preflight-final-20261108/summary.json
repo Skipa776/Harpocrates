@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "created_utc": "2026-11-08T03:03:12.965168+00:00",
+  "status": "preflight_only",
+  "inventory": {
+    "executables": {
+      "harpo": null,
+      "gitleaks": null,
+      "trufflehog": null,
+      "credsweeper": null,
+      "detect-secrets": null
+    },
+    "harpo_missing_dependencies": [
+      "typer",
+      "numpy",
+      "onnxruntime"
+    ],
+    "model": {
+      "state": "git_lfs_pointer",
+      "checkout_file_sha256": "8d65664a611bd50faf10e1967c6ae1fa60cddeddaf8178d6584b3711846f6a76",
+      "expected_weights_sha256": "e2b82c1ccedd92b1e10c6490783426c5e04c6d25e1d2f78035737b7f431b28e2",
+      "weights_sha256": null,
+      "lfs_oid_sha256": "e2b82c1ccedd92b1e10c6490783426c5e04c6d25e1d2f78035737b7f431b28e2",
+      "config_sha256": "6390074f28c0723433a5ac949d9f06a3f0cc91c9e966c3dc7801f068ee8f8655"
+    }
+  },
+  "platform": "Linux-6.8.0-147-generic-aarch64-with-glibc2.39",
+  "python": "3.12.3",
+  "cpu_count": 4,
+  "scanners": {
+    "harpo": {
+      "status": "not_run",
+      "available": false
+    },
+    "gitleaks": {
+      "status": "not_run",
+      "available": false
+    },
+    "trufflehog": {
+      "status": "not_run",
+      "available": false
+    },
+    "credsweeper": {
+      "status": "not_run",
+      "available": false
+    },
+    "detect-secrets": {
+      "status": "not_run",
+      "available": false
+    }
+  },
+  "protocol": "custom annotated-interval start-line matching; T positive, F/X negative; unjudged excluded",
+  "timing": "startup-inclusive; sequential repeated scans; OS cache not flushed; no warmup",
+  "model": {
+    "state": "git_lfs_pointer",
+    "checkout_file_sha256": "8d65664a611bd50faf10e1967c6ae1fa60cddeddaf8178d6584b3711846f6a76",
+    "expected_weights_sha256": "e2b82c1ccedd92b1e10c6490783426c5e04c6d25e1d2f78035737b7f431b28e2",
+    "weights_sha256": null,
+    "lfs_oid_sha256": "e2b82c1ccedd92b1e10c6490783426c5e04c6d25e1d2f78035737b7f431b28e2",
+    "config_sha256": "6390074f28c0723433a5ac949d9f06a3f0cc91c9e966c3dc7801f068ee8f8655"
+  }
+}

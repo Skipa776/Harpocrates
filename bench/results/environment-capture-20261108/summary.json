@@ -1,0 +1,58 @@
+{
+  "created_utc": "2026-11-08T03:04:26.236194+00:00",
+  "scope": "bounded environment checks; no credential config or auth supplied",
+  "commands": [
+    {
+      "command": [
+        "curl",
+        "--disable",
+        "-I",
+        "-L",
+        "--max-time",
+        "5",
+        "https://pypi.org/simple/pip/"
+      ],
+      "exit_code": 6,
+      "stdout": "",
+      "stderr": "  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current\n                                 Dload  Upload   Total   Spent    Left  Speed\n\n  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0curl: (6) Could not resolve host: pypi.org\n"
+    },
+    {
+      "command": [
+        "curl",
+        "--disable",
+        "-I",
+        "-L",
+        "--max-time",
+        "5",
+        "https://github.com/Samsung/CredData"
+      ],
+      "exit_code": 6,
+      "stdout": "",
+      "stderr": "  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current\n                                 Dload  Upload   Total   Spent    Left  Speed\n\n  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0curl: (6) Could not resolve host: github.com\n"
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-m",
+        "ensurepip",
+        "--version"
+      ],
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "/usr/bin/python3: No module named ensurepip\n"
+    }
+  ],
+  "historical_observations": [
+    {
+      "command": "python3 -m venv .venv",
+      "exit_code": 1,
+      "source": "coordinator tool observation; original raw output not retained",
+      "excerpt": "ensurepip is not available"
+    },
+    {
+      "command": "Claude worker pwd",
+      "source": "delegated worker report, not coordinator execution",
+      "excerpt": "apply-seccomp: write /proc/self/setgroups (nested userns is capability-restricted; caller must provide CAP_SYS_ADMIN): Permission denied"
+    }
+  ]
+}

@@ -22,12 +22,65 @@ import pytest
 
 from Harpocrates import paths
 
+# The product has no switch: the text model is the only verifier (text_plan.enabled() is always True). The older
+# verifier is still reachable from tests, so every test that is not marked `text_only` gets the old switch
+# (HARPO_TEXT_MODEL=1 turns the text model on, anything else keeps the older verifier). The replacement is session-wide
+# and set before any module- or class-scoped fixture runs, and the child processes of child_python() get the same one.
 _RUN_MODULE = (
     "import pathlib, os, runpy, sys\n"
     "import Harpocrates.paths\n"
     "Harpocrates.paths.home = lambda: pathlib.Path(os.environ['HOME'])\n"
+    "from Harpocrates import envvars\n"
+    "from Harpocrates.ml import text_plan\n"
+    "text_plan.enabled = lambda: envvars.getenv('TEXT_MODEL') == '1'\n"
     "runpy.run_module(sys.argv.pop(1), run_name='__main__', alter_sys=True)\n"
 )
+_REAL_ENABLED = None  # text_plan.enabled as the product defines it, kept for the tests marked text_only
+
+
+def _legacy_switch() -> bool:
+    """The switch as it was before the text model became the only verifier."""
+    from Harpocrates import envvars
+
+    return envvars.getenv("TEXT_MODEL") == "1"
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    config.addinivalue_line("markers", "text_only: tests the product's text-model behaviour; keeps text_plan.enabled real")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _text_model_switch():
+    """Replace text_plan.enabled for the whole run (see the comment above _RUN_MODULE). Session scope matters: a
+    module-scoped fixture (test_hooks_grants.py `kinds`) runs before any function-scoped fixture and would see the product's
+    switch otherwise."""
+    global _REAL_ENABLED
+    from Harpocrates.ml import text_plan
+
+    _REAL_ENABLED = text_plan.enabled
+    patch = pytest.MonkeyPatch()
+    patch.setattr(text_plan, "enabled", _legacy_switch)
+    yield
+    patch.undo()
+
+
+@pytest.fixture(autouse=True)
+def _no_model_download(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`harpo install` would fetch the 130 MB text model: every test skips that step (an install-time variable; it
+    cannot weaken the guard). The tests of the step itself delete the variable."""
+    monkeypatch.setenv("HARPO_INSTALL_MODEL", "0")
+
+
+@pytest.fixture(autouse=True)
+def _text_model_product_state(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Per test: the product's switch for `text_only` tests, and a clean planner state (the hook sets `deadline` and
+    the REVIEW reasons are kept per process; neither may leak into the next test)."""
+    from Harpocrates.ml import text_plan
+
+    if request.node.get_closest_marker("text_only") is not None:
+        monkeypatch.setattr(text_plan, "enabled", _REAL_ENABLED)
+    monkeypatch.setattr(text_plan, "deadline", None)
+    monkeypatch.setattr(text_plan, "_reasons", set())
 
 
 @pytest.fixture(scope="session", autouse=True)

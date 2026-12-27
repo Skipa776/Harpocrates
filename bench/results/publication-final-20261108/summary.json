@@ -1,0 +1,28 @@
+{
+  "created_utc": "2026-11-08T03:03:13.020224+00:00",
+  "scope": "production scan-step and read-tool functions; synthetic regex fixture",
+  "checks": {
+    "input_contains_canary": true,
+    "safe_read_removed_canary": true,
+    "scan_step_removed_canary": true,
+    "auth_header_builder_preserves_auth": true,
+    "fixture_file_unchanged": true,
+    "duplicate_json_key_blocked": true,
+    "noncredential_header_secret_blocked": true
+  },
+  "forward_body_sha256": "0e281aaad919f6235ca2df2f8388ae044d9db5c5eeaf7dfe85f9885c07f2c95c",
+  "input_body_sha256": "c5c01be7e5da0c7d40d99a19375bf1aa94c63e6def900429dcc467e6d3cd7ee0",
+  "fixture_sha256_before": "c1a439e4cd8a8ea3f202112c184a70ee3d83648736469ea8818b613ebd9e568a",
+  "fixture_sha256_after": "c1a439e4cd8a8ea3f202112c184a70ee3d83648736469ea8818b613ebd9e568a",
+  "duplicate_key_reason": "HARPO-BLOCK-PARSE",
+  "header_secret_reason": "HARPO-BLOCK-HEADER-SECRET",
+  "ambiguous_candidate_result": "HARPO-BLOCK-SCAN-ERROR",
+  "model_inference": "not exercised; ambiguous probe runs only when ML runtime is unavailable",
+  "ml_probe_diagnostic": {
+    "exception_type": "MLVerificationError",
+    "missing_module": null
+  },
+  "http_receiver": "not tested: socket creation denied with PermissionError EPERM",
+  "claude_transcript_and_permission_preview": "not tested: Claude worker Bash sandbox cannot start",
+  "lm_studio": "pending user-run experiment outside VM"
+}

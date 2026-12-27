@@ -73,7 +73,7 @@ private_key_pem = "-----BEGIN RSA PRIVATE KEY-----"
 SENDGRID_API_KEY = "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"
 
 # Twilio API key SID (SK + exactly 32 hex chars)
-TWILIO_API_KEY = "SK1234567890abcdef1234567890abcdef"
+TWILIO_API_KEY = "SKa1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4"
 
 # Databricks personal access token (dapi + exactly 32 lowercase hex chars)
 DATABRICKS_TOKEN = "dapi1234567890abcdef1234567890abcdef"

@@ -236,7 +236,7 @@ def test_fr_name_01_a_fresh_install_writes_the_new_names_and_the_new_backup_suff
     (home / ".claude").mkdir()
     (home / ".claude" / "settings.json").write_text('{"theme": "dark"}\n')
     install.install_harnesses(["claude-code"])
-    assert registered(home) == ["harpo"] and calls(claude)[0] == "mcp get harpocrates"
+    assert registered(home) == ["harpo"] and calls(claude)[:2] == ["--version", "mcp get harpocrates"]  # the version, then the old name
     assert (home / ".claude" / "settings.json.harpo.bak").read_text() == '{"theme": "dark"}\n'
     assert not list((home / ".claude").glob("*.harpocrates.bak"))
     assert NEW_MD_START in (home / ".claude" / "CLAUDE.md").read_text()

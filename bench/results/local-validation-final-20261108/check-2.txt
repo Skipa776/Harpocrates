@@ -1,0 +1,2 @@
+ok   docs/blog/assets/scanner-flow.gif: 7.20 s (max 20), 887 KiB (max 5120)
+ok   docs/blog/assets/redaction-flow.gif: 7.20 s (max 20), 887 KiB (max 5120)

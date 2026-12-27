@@ -266,13 +266,15 @@ def clean_env(tw: Throwaway, mock_url: str, extra: dict, path: Optional[str] = N
     return env
 
 
-def install_harpo(tw: Throwaway, target: str, path: Optional[str] = None) -> subprocess.CompletedProcess:
+def install_harpo(tw: Throwaway, target: str, path: Optional[str] = None,
+                  model: Optional[str] = None) -> subprocess.CompletedProcess:
     """
     Description: Run `harpo install --TARGET` into the throwaway home through the bootstrap.
     Parameters:
         tw: the session.
         target: claude-code or codex.
         path: PATH for the installer, or None for the caller's (the installer calls `claude mcp add` when it finds claude).
+        model: text model source for `--model-from`; None uses the bench process's HARPO_E2E_MODEL; with neither, `--no-model`.
     Output: The CompletedProcess (stdout and stderr captured as text). The installer sees tw.home as both HOME and
         paths.home(), records the wrapper as the interpreter in every hook and MCP command, and never gets the real home.
         Raises IsolationError, running nothing, if tw.home is inside the real home.
@@ -280,6 +282,9 @@ def install_harpo(tw: Throwaway, target: str, path: Optional[str] = None) -> sub
     assert_outside_real_home(tw.home)
     wrapper = write_wrapper(tw)
     env = clean_env(tw, "http://127.0.0.1:1", {}, path)
-    argv = [sys.executable, "-I", "-c", BOOT, str(tw.home), str(wrapper), "Harpocrates.cli", "install", f"--{target}"]
+    model = model if model is not None else os.environ.get("HARPO_E2E_MODEL")
+    model_args = ["--model-from", model] if model else ["--no-model"]
+    argv = [sys.executable, "-I", "-c", BOOT, str(tw.home), str(wrapper), "Harpocrates.cli", "install", f"--{target}",
+            *model_args]
     return subprocess.run(argv, cwd=tw.home, env=env, capture_output=True, text=True, timeout=INSTALL_TIMEOUT,
                           stdin=subprocess.DEVNULL, check=False)

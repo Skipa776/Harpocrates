@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "harpo-scan"
-version = "1.4.1"
+version = "1.5.0"
 description = "Secrets scanner and guard for AI coding agents: regex, entropy and a bundled ML model, a redacting read tool and hook, and a fail-closed egress gate"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -29,6 +29,7 @@ dependencies = [
     "numpy>=1.24.0",
     "zstandard>=0.22; python_version < '3.14'",  # the gate decodes zstd bodies (Codex ChatGPT login); 3.14 has compression.zstd
     "tomli>=2.0; python_version < '3.11'",  # reads Codex's config.toml (harpo install); 3.11 has tomllib
+    "tokenizers>=0.20",  # the text model's tokenizer
 ]
 
 [project.optional-dependencies]
@@ -50,7 +51,7 @@ explain = [
     "xgboost>=2.0.0,<4",
 ]
 # the regex and entropy rules in Rust, in process (prebuilt for Linux and macOS)
-native = ["harpo-native==1.4.1"]
+native = ["harpo-native==1.5.0"]
 # deprecated alias of explain, remove after two minor releases
 train = [
     "xgboost>=2.0.0,<4",
@@ -103,8 +104,11 @@ exclude = ["tests*", "scripts*"]
     "model.onnx",
     "model_config.json",
     "onnx_model_hashes.json",
+    "text_model_hashes.json",
+    "text_model_selftest.json",
     "xgboost_model.json",
 ]
+"Harpocrates.detectors" = ["data/morphemes.txt", "data/morphemes.NOTICE"]
 
 [tool.mypy]
 python_version = "3.10"
@@ -119,12 +123,14 @@ enforce = [
     "cli/Harpocrates/cli/__init__.py",
     "cli/Harpocrates/core/classification.py",
     "cli/Harpocrates/core/detector.py",
+    "cli/Harpocrates/core/passwords.py",
     "cli/Harpocrates/core/result.py",
     "cli/Harpocrates/core/rust_backend.py",
     "cli/Harpocrates/core/scanner.py",
     "cli/Harpocrates/deprecated.py",
     "cli/Harpocrates/detectors/entropy_detector.py",
     "cli/Harpocrates/detectors/path_tokens.py",
+    "cli/Harpocrates/detectors/ported_rules.py",
     "cli/Harpocrates/envvars.py",
     "cli/Harpocrates/gate/__main__.py",
     "cli/Harpocrates/gate/blocks.py",
@@ -154,15 +160,22 @@ enforce = [
     "cli/Harpocrates/audit.py",
     "cli/Harpocrates/harness.py",
     "cli/Harpocrates/hooks.py",
+    "cli/Harpocrates/identity.py",
     "cli/Harpocrates/install.py",
     "cli/Harpocrates/mcp/server.py",
     "cli/Harpocrates/ml/context.py",
     "cli/Harpocrates/ml/explain.py",
     "cli/Harpocrates/ml/features.py",
+    "cli/Harpocrates/ml/model_rows.py",
     "cli/Harpocrates/ml/onnx_verifier.py",
+    "cli/Harpocrates/ml/text_plan.py",
+    "cli/Harpocrates/ml/text_rows.py",
+    "cli/Harpocrates/ml/text_store.py",
+    "cli/Harpocrates/ml/text_verifier.py",
     "cli/Harpocrates/ml/tokens.py",
     "cli/Harpocrates/ml/verifier.py",
     "cli/Harpocrates/paths.py",
+    "cli/Harpocrates/private_claude.py",
     "cli/Harpocrates/read.py",
     "cli/Harpocrates/utils/file_utils.py",
     "cli/Harpocrates/utils/redaction.py",

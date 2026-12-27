@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Harpo CLI: from files to findings",
+    "locale": "en",
+    "output": "cli-reviewed.html",
+    "animation": "trace",
+    "subtitle": "Source and revision mapping: cli.provenance.json"
+  },
+  "components": [
+    {
+      "id": "files",
+      "type": "database",
+      "label": "Project files",
+      "sublabel": "Filesystem scan; history is separate",
+      "pos": [
+        30,
+        160
+      ],
+      "size": [
+        190,
+        80
+      ]
+    },
+    {
+      "id": "cli",
+      "type": "backend",
+      "label": "harpo scan",
+      "sublabel": "Traversal, engine, error handling",
+      "pos": [
+        290,
+        160
+      ],
+      "size": [
+        190,
+        80
+      ]
+    },
+    {
+      "id": "rules",
+      "type": "security",
+      "label": "Regex and candidates",
+      "sublabel": "Python or optional Rust rules",
+      "pos": [
+        550,
+        160
+      ],
+      "size": [
+        190,
+        80
+      ]
+    },
+    {
+      "id": "onnx",
+      "type": "security",
+      "label": "Local ONNX model",
+      "sublabel": "Classifies ambiguous candidates",
+      "pos": [
+        550,
+        370
+      ],
+      "size": [
+        190,
+        80
+      ]
+    },
+    {
+      "id": "report",
+      "type": "backend",
+      "label": "Findings and exit status",
+      "sublabel": "Masked JSON/table by default",
+      "pos": [
+        810,
+        160
+      ],
+      "size": [
+        190,
+        80
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "edge0",
+      "from": "files",
+      "to": "cli",
+      "label": "local reads",
+      "labelAt": [
+        255,
+        140
+      ]
+    },
+    {
+      "id": "edge1",
+      "from": "cli",
+      "to": "rules",
+      "label": "scan content",
+      "labelAt": [
+        515,
+        140
+      ]
+    },
+    {
+      "id": "edge2",
+      "from": "rules",
+      "to": "report",
+      "label": "signature matches",
+      "labelAt": [
+        775,
+        140
+      ]
+    },
+    {
+      "id": "edge3",
+      "from": "rules",
+      "to": "onnx",
+      "label": "ambiguous candidates",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [
+        645,
+        305
+      ]
+    },
+    {
+      "id": "edge4",
+      "from": "onnx",
+      "to": "report",
+      "label": "accepted candidates",
+      "fromSide": "right",
+      "toSide": "bottom",
+      "route": "auto",
+      "via": [
+        [
+          905,
+          410
+        ]
+      ],
+      "labelAt": [
+        830,
+        430
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "Two thresholds",
+      "items": [
+        "Commit profile: 0.5559; gate profile: 0.1904.",
+        "The CLI extra floor does not replace the model threshold."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Scope",
+      "items": [
+        "No provider call for local detection.",
+        "A scan is not proof that no unknown secret exists."
+      ]
+    }
+  ]
+}

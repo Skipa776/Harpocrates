@@ -38,9 +38,12 @@ def test_fr_install_02_doctor_passes_after_guard_up(home, tmp_path):
                 "Claude Code routing", "Codex CLI routing", "bypass (SEC-10)"}
     assert expected <= set(by_name)
     assert by_name["read hook"].status == "warn"  # no `harpo install` in this temporary home
-    not_ok = [c.name for c in checks if c.name != "read hook" and c.status != "ok"]
+    model = by_name["text model"]  # no `harpo model install` in this temporary home either: it fails and names the fix
+    assert model.status == "ok" or (model.status == "fail" and "harpo model install" in model.detail)
+    apart = {"read hook", "text model"}
+    not_ok = [c.name for c in checks if c.name not in apart and c.status != "ok"]
     assert not_ok == []
-    assert [c.name for c in checks if c.status == "fail"] == []
+    assert [c.name for c in checks if c.status == "fail" and c.name != "text model"] == []
 
 
 def test_fr_install_02_doctor_without_the_gate_fails_and_names_the_fix(home, tmp_path):
