@@ -4,12 +4,69 @@ Harpo is a local secrets scanner and a set of redaction tools for AI coding agen
 
 This checkout declares version **1.5.0**. Detection can miss secrets and report false alarms. Harpo is not a sandbox, and has not had an independent security audit.
 
-## Install and scan
+## How it works
 
-Requires Python 3.10+ and a working pip environment. For MCP tools, Python must also meet the MCP package's requirements.
+A coding agent such as Claude Code or Codex reads files from your disk and sends what it reads to a model provider. Harpo runs on the same machine. Its hook refuses the reads it covers when it detects a secret, and its read tools return the file with detected secrets replaced.
+
+1. Rules read every line. A secret with a fixed shape, such as a cloud key or a private-key block, is flagged by its rule. Other lines that the scanner picks out as possible secrets, including each explicit password assignment, become candidates. The scanner can miss a line.
+2. A text model scores each candidate together with the line before it, the line after it and the file's path. A candidate at or above a fixed threshold is flagged. The model has about 32 million parameters and runs on the CPU.
+3. The hook, the read tool and the gate act on what is flagged:
+   - The hook covers Claude Code's built-in Read, content-mode Grep and Bash, and Codex's Bash. It refuses a covered read of a file with a flagged line and tells the agent to use the read tool.
+   - The read tool (`safe_read` and `safe_grep`, served over MCP) returns the file with every detected secret replaced by a placeholder such as `<<HARPO:api_token:abcd>>`.
+   - The gate is optional (`harpo guard up`). It is a proxy on localhost that scans supported Anthropic Messages and OpenAI Responses requests on their way to the provider. It rewrites detected secrets or blocks a request it cannot handle.
+
+The scan sends nothing off the machine. If the model is missing or its files do not match the hashes inside the package, a read of a file with a candidate line is refused.
+
+Harpo misses some secrets. In a benchmark of generated secrets placed in open-source files, 1.5.0 found 78.7% of them, and the ones it missed stayed readable. A script that opens a file itself is outside the hook. Figures and limits are in the [model card](https://github.com/Skipa776/Harpocrates/blob/main/docs/model-card.md).
+
+## System requirements
+
+| | |
+|---|---|
+| Python | 3.10 or later. CI runs 3.10, 3.11 and 3.14. The read tools need a Python version that the `mcp` package supports |
+| Operating system | Linux or macOS, on x86_64 or arm64. CI runs the full suite on Linux and unit tests on macOS. Windows is not tested |
+| Processor | CPU only. No GPU is used |
+| Disk | About 119 MB for the model download, 133 MB unpacked in `~/.harpo/models/`, plus the Python packages |
+| Network | Needed to install the package and, once, to fetch the model from this version's release page. `harpo model install --from PATH` installs the model without network access |
+| Agents | Claude Code or Codex CLI. Release 1.5.0 was tested end to end against a mock provider with Claude Code 2.1.336 and 2.1.354 and Codex 0.166.0: 16 of 17 required rows met, none failed. The remaining row needs Codex's own sandbox, which does not start on the test machine. With Claude Code 2.1.295 or later, a hook that crashes or times out blocks the call |
+| Optional | [ripgrep](https://github.com/BurntSushi/ripgrep), so the hook checks exactly the files Claude Code's Grep tool would match; `harpo-scan[native]` runs the rules in Rust (prebuilt for Linux and macOS) |
+
+A hook call took 0.09 s at the median and 0.49 s at the 95th percentile on 1,014 files without known secrets (one machine, one run). Memory use has not been measured.
+
+## Install
+
+1. Install the package with the read tools:
+
+   ```bash
+   python -m pip install "harpo-scan[mcp]>=1.5.0"
+   ```
+
+2. Write the agent setup and fetch the model:
+
+   ```bash
+   harpo install --dry-run        # shows what would change and writes nothing
+   harpo install                  # every detected agent
+   ```
+
+   To set up one agent only, add `--claude-code` or `--codex`. `harpo install` downloads the model, checks each file against the SHA-256 values inside the package, runs a self-test of 40 rows and only then puts the files into `~/.harpo/models/`. Each agent file it edits is backed up once as `<file>.harpo.bak`.
+
+3. Codex only: start `codex`, type `/hooks` and trust the Harpo hook. Codex does not run a new hook until you do.
+
+4. Check the installation:
+
+   ```bash
+   harpo doctor
+   ```
+
+   The text model line must report 3 files verified and a self-test of 40 of 40, and the read hook line must name your agent. If you have not started the optional gate, `harpo doctor` also prints `FAIL` for `gate entry` and exits with status 1. That is expected without the gate.
+
+5. Restart open agent sessions. To check the setup, put a made-up value under a name such as `db_password` in a file such as `settings.py` in an empty test project and ask the agent to show the file. The direct read should be refused, and the read tool should return a placeholder. Harpo can miss a made-up value. If the file is shown unchanged, run `harpo doctor` and try another value. Do not test with real secrets: a value Harpo misses goes to the provider.
+
+`harpo uninstall` removes what `harpo install` added. For a machine without network access, collect the package with its dependencies on a connected machine of the same system and Python version (`python -m pip download "harpo-scan[mcp]>=1.5.0"`), fetch the model archive from the same version's release page, install the Python packages from those files, then run `harpo install --model-from ARCHIVE`. The [setup guide](https://github.com/Skipa776/Harpocrates/blob/main/docs/setup.md) covers each step by hand, and [troubleshooting](https://github.com/Skipa776/Harpocrates/blob/main/docs/troubleshooting.md) covers common problems.
+
+## Scan a project
 
 ```bash
-python -m pip install "harpo-scan[mcp]"
 harpo scan ./my_project
 harpo scan ./my_project --json
 harpo scan ./my_project --fail-on high
@@ -36,11 +93,9 @@ Until the model is installed, a read of a file with a candidate line is refused 
 
 ## Agent integration
 
-Run these setup commands on the machine where you use the agent:
+After the install steps above, these commands control the optional gate:
 
 ```bash
-harpo install --dry-run
-harpo install --claude-code       # or --codex
 harpo guard up                   # optional provider egress gate
 harpo doctor
 harpo guard down                 # restore saved agent settings and stop the gate
@@ -68,15 +123,15 @@ This development command supplies the protection hook for that invocation and re
 
 ## Benchmark and evidence status
 
-**Measured comparison:** all five pinned scanners completed three sequential passes on the full 337-repository CredData reconstruction. The [report and figures](docs/blog/comparison-20261108/index.html) use custom annotated-interval scoring and default traversal that was not harmonized. See [exact results](bench/results/creddata-comparison-20261108/summary.json) and [frozen provenance](bench/results/creddata-comparison-provenance-20261108/preregistered-run.json). These are corpus/default observations, not universal accuracy or equivalent runtime-guard measurements.
+**Measured comparison:** all five pinned scanners (Harpo at 1.4.1) completed three sequential passes on the full 337-repository CredData reconstruction. The [report and figures](docs/blog/comparison-20261108/index.html) use custom annotated-interval scoring and default traversal that was not harmonized. See [exact results](bench/results/creddata-comparison-20261108/summary.json) and [frozen provenance](bench/results/creddata-comparison-provenance-20261108/preregistered-run.json). These are corpus/default observations, not universal accuracy or equivalent runtime-guard measurements.
 
 **Password-retention baseline:** both SDK approval and native terminal approval saved a generated database password unredacted in command allow rules. In the gated native terminal case, the full transcript and next provider request retained it too. The earlier nested-directory settings check was wrong. The controlled Harpo read also missed that password. [Correction and artifacts](docs/blog/comparison-20261108/README.md). No automatic saved-rule scrubber is established.
 
 The [benchmark protocol](docs/benchmark.md) documents custom scoring, timing and coverage limits. All five CLI adapters passed a live generated-fixture check before the corpus run. Harpo dependencies and exact pinned ONNX weights were installed project-locally.
 
-The follow-up adds a generated-database-password regression and opt-in private session controls. These are development changes with unchanged model weights and thresholds, not a new trained model. [Follow-up checks](bench/results/improvement-validation-20261108/privacy-regressions.json) · [Model improvement plan](docs/research/model-and-history-improvement-plan.md).
+The follow-up adds a generated-database-password regression and opt-in private session controls. These were development changes after 1.4.1 with unchanged model weights and thresholds, not a new trained model. [Follow-up checks](bench/results/improvement-validation-20261108/privacy-regressions.json) · [Model improvement plan](docs/research/model-and-history-improvement-plan.md).
 
-A later retraining experiment added CredData training repositories and scored a candidate once on held-out CredData repositories, counting credentials only. At the CLI threshold the shipped model found 18.1% of test credentials at 61.1% precision; the candidate found 21.7% at 74.5% and lost recall on the original test sets. It missed the release target of 95% recall at 90% precision, so the shipped model is unchanged. [Report](docs/research/xgboost-retraining-20261109.md) · [results](bench/results/training-20261109/locked-test/test-evaluation.json).
+A later retraining experiment added CredData training repositories and scored a candidate once on held-out CredData repositories, counting credentials only. At the CLI threshold the 1.4.1 model found 18.1% of test credentials at 61.1% precision; the candidate found 21.7% at 74.5% and lost recall on the original test sets. It missed the release target of 95% recall at 90% precision, so 1.4.1 kept its model. Release 1.5.0 added the text model described above. [Report](docs/research/xgboost-retraining-20261109.md) · [results](bench/results/training-20261109/locked-test/test-evaluation.json).
 
 ## Limits that matter
 

@@ -66,7 +66,7 @@ Planted benchmark: generated secret-like values placed in real open-source host 
 | As installed (rules or model) | 0.953 (0.940 to 0.963) | 0.787 (0.760 to 0.810) | 0.862 | 0.816 | 0.786 | 0.029 (0.022 to 0.035) | 1,725 / 86 / 466 / 2,914 |
 | Model alone | 0.948 | 0.721 | 0.819 | 0.757 | 0.733 | 0.029 | 1,580 / 86 / 611 / 2,914 |
 
-The intervals are 95% intervals from a bootstrap over the 61 repositories. With 61 repositories they are approximate, and they describe these hosts, not every code base. The model alone, as a ranker over the same values: PR-AUC 0.938, ROC-AUC 0.938; at recall 0.98 its precision is 0.42; at precision 0.80 its recall is 0.90; its best F1 at any threshold is 0.874. 97.0% of the planted secrets have a line that is given to the model.
+The intervals are 95% intervals from a bootstrap over the 61 repositories. With 61 repositories they are approximate, and they describe these hosts, not every code base. The model alone, as a ranker over the same values: PR-AUC 0.938, ROC-AUC 0.938; at precision 0.80 its recall is 0.90; its best F1 at any threshold is 0.874. 97.0% of the planted secrets have a line that is given to the model, so the model alone cannot reach recall 0.98 at any threshold.
 
 | Kind of planted secret | Number | Recall (95% interval) |
 |---|---|---|
