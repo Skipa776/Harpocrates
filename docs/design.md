@@ -4,23 +4,14 @@ Sep 25, 2026 · @Josh
 
 ## Decision
 
-Build **Harpocrates Guard**: a local security boundary that stops secrets from leaving your machine through AI coding agents (Claude Code, Codex). Ship v1 by Nov 23, 2026, then use its audit log as one telemetry source for a grounded ThreatChain lab in a separate repo.
+Build **Harpocrates Guard**: a local security boundary that stops secrets from leaving your machine through AI coding agents (Claude Code, Codex). Ship v1 by Nov 23, 2026, then use its audit log as one telemetry source for a separate lab repo.
 
-This is neither my earlier proposal nor ChatGPT's roadmap as written. It takes the best of each:
+The redacting read tool is Josh's idea. It turns Harpocrates from a commit-time scanner into a data-loss-prevention (DLP) boundary around AI agents, which is exactly where the security industry is moving.
 
-- **From ChatGPT's roadmap:** finish Harpocrates first, keep detection deterministic with AI in a supporting role, and connect projects into one story instead of eight repos.
-- **From my proposal:** one finished flagship with real eval numbers and an adversarial red-team section, scoped to what one student can ship during recruiting season.
-- **From your idea:** the redacting read tool. It turns Harpocrates from a commit-time scanner into a data-loss-prevention (DLP) boundary around AI agents, which is exactly where the security industry is moving.
+Why build it now:
 
-Why this beats starting the Mini-EDR first:
-
-1. **It's 60% built.** The Rust core, ONNX runtime, and MCP server exist on side branches. The fastest path to a finished, impressive repo runs through them.
-2. **Your resume already claims it.** Recruiters will click github.com/Skipa776. The repo has to match the resume before you apply widely.
-3. **It teaches the core principles of security engineering directly:** complete mediation, fail-safe defaults, threat modeling, and adversarial evaluation (see Principles).
-4. **It can stand out.** Redaction proxies already exist (see Market and differentiation), so the idea alone isn't new. What stands out is measured evidence: leakage, evasion, and utility results, including against competing tools.
-5. **It serves your consumer motivation.** Like REFLEX, it protects individual developers, not just enterprises.
-
-The Mini-EDR and ThreatChain work still happens, in a separate lab repo, grounded in real telemetry.
+1. **It's 60% built.** The Rust core, ONNX runtime, and MCP server exist on side branches.
+2. **It can stand out.** Redaction proxies already exist (see Market and differentiation), so the idea alone isn't new. What stands out is measured evidence: leakage, evasion, and utility results, including against competing tools.
 
 ## Problem
 
@@ -48,7 +39,7 @@ A local proxy that redacts secrets before an AI agent calls a cloud model is not
 | [Agent Quarantine](https://github.com/spacegiyou/agent-quarantine) | Rust command firewall using shims on `PATH`, with a `preflight` command for repos | Absolute-path binaries bypass the shims; not a sandbox |
 | Claude Code and Codex built-in sandboxing | Operating-system level file and network isolation | Guards execution, not the content sent to the model |
 
-The other projects in the ChatGPT review (leak-guard, llm-guard, Stroq, Cerberus, Airlock, mcpwall, mcp-scan) were not checked here. Verify each before citing it.
+Not checked: leak-guard, llm-guard, Stroq, Cerberus, Airlock, mcpwall, mcp-scan.
 
 **What Harpocrates does differently**
 
@@ -337,7 +328,7 @@ Three parts: a person labels uncertain blocks, exact fingerprints remember singl
 | FR-ASK-04 | The agent cannot answer. Questions never go to the agent's channel. The hook refuses agent-run `harpo review`, `harpo allow` and `harpo learn` commands, extending the existing guard in `allowlist.py`. Label files sit under `~/.harpo`, which the hook and the harness deny rules protect from agent edits (`FR-NAME-04`, `SEC-09`) | Agent-initiated answer, allow and label-file edit are all refused | M5 |
 | FR-ASK-05 | No more than 3 notifications an hour **(proposed)**. Batch the rest into `harpo review` | Rate-limit test | M5 |
 | FR-ASK-06 | Hook latency is unchanged by asking: `NFR-03` holds with questions pending | Latency benchmark with a full question queue | M5 |
-| FR-ASK-07 | Labeling study, once on Josh's machine and once with his team. Seed a session with 20 known-format canaries, 20 ML-only canary passwords and 20 benign look-alikes **(proposed)**. Measure questions per hour of agent work, answer accuracy and time to answer. Target: median ≤ 2 questions an hour, and no canary answered "Not a secret" **(proposed)** | Study report in `docs/` | M5 |
+| FR-ASK-07 | Labeling study, once on Josh's machine and once with a second team. Seed a session with 20 known-format canaries, 20 ML-only canary passwords and 20 benign look-alikes **(proposed)**. Measure questions per hour of agent work, answer accuracy and time to answer. Target: median ≤ 2 questions an hour, and no canary answered "Not a secret" **(proposed)** | Study report in `docs/` | M5 |
 | FR-GATE-08 (extended) **(Josh writes)** | Extends the M3 `FR-GATE-08`. A "Not a secret" answer, or a `harpo allow`, stores an HMAC of the value with a per-install key kept outside the repo, plus the path and rule. Each is scoped to one repo, expires (default 90 days, **proposed**), is logged on every use, and only the user can add it, never the agent. Trade-off against `SEC-02`: fingerprints need a key that survives sessions, so this key is per install, not per session; `SEC-02` still governs placeholders and logs | A real secret with the same shape as an allowlisted one is still caught; an expired entry stops applying; agent-initiated adds are refused | M5 |
 
 **The local suppressor.** A second, small, local model that retrains itself when enough similar false alarms pile up. It uses only context features, meaning where a string appears: the file path pattern and type, generated-file and lockfile markers, the key or field name, the enclosing structure (such as an `integrity` field in `package-lock.json`), and how often similar strings repeat in the file. It never uses value-shape features: entropy, length, character classes or prefixes.
@@ -377,7 +368,7 @@ The training pipeline was untracked in R0 (reproduce v17 at tag `v1.3.0`). `FR-M
 | ID | Requirement | Acceptance test | Milestone |
 | --- | --- | --- | --- |
 | FR-STREAM-01 | A generator replays the commit history of public repositories, with planted canary secrets, as push events at a set rate | Rate test, plus a planted-canary manifest | M7 |
-| FR-STREAM-02 | Events go to a 3-broker Redpanda topic in Docker Compose, keyed by repository so each repo's commits stay in order. Supersedes the Phase 2 "No Kafka" note (Josh, Oct 18) | Ordering test per repo | M7 |
+| FR-STREAM-02 | Events go to a 3-broker Redpanda topic in Docker Compose, keyed by repository so each repo's commits stay in order. (Josh, Oct 18) | Ordering test per repo | M7 |
 | FR-STREAM-03 **(Josh writes)** | A consumer group of 3 scanner workers uses the shared detector, and commits offsets only after findings are written | Worker-kill test: 0 missed, 0 duplicated | M7 |
 | FR-STREAM-04 **(Josh writes)** | Findings are stored with the fingerprint as a unique key, so redelivery is harmless | Replaying the same events twice leaves one finding each | M7 |
 | FR-STREAM-05 | Commits that fail to parse or time out go to a dead-letter topic, with deterministic regex and entropy redaction as the fallback | Malformed-event test | M7 |
@@ -531,9 +522,9 @@ Running guard up again replaces the gate and the token; agent sessions started b
 
 **Scope:** Claude Code and Codex are required for v1. OpenCode and Copilot adapters ship in v1 only if M3 has room; otherwise they move to v1.1. Cursor gets the read tool only, plus documentation of its limits.
 
-## Product and portfolio map
+## Product map
 
-Harpocrates the product stays small: two trust boundaries around an AI coding session. Your detection engineering work lives in a separate lab repo that consumes Harpocrates events. The product stays usable, and the portfolio still tells one story.
+Harpocrates the product stays small: two trust boundaries around an AI coding session. Detection engineering work lives in a separate lab repo that consumes Harpocrates events.
 
 ```mermaid
 flowchart LR
@@ -551,12 +542,10 @@ flowchart LR
 | `harpo scan` | Product, v1 | Harpocrates CLI | Commit-time and CI scanning |
 | `harpo inspect` | Product, v1.2 | New | Show what an untrusted repo will execute, without running it |
 | URL scoring in preflight | Product, v1.2 | Phishing-Link-Detection | Score download and fetch URLs found in scripts and agent instruction files |
-| ThreatChain investigation | Lab repo | ThreatChain | Correlate Harpocrates and host events into incidents, map to ATT&CK and ATLAS, explain with cited events |
-| Behavior rules and network sensor | Lab repo | CIC-IDS2017-EDA, new rules | Detect exfiltration through other channels; distribution-shift study on your own lab traffic |
+| Incident investigation | Lab repo | ThreatChain | Correlate Harpocrates and host events into incidents, map to ATT&CK and ATLAS, explain with cited events |
+| Behavior rules and network sensor | Lab repo | CIC-IDS2017-EDA, new rules | Detect exfiltration through other channels; distribution-shift study on lab traffic |
 
-**Why the split:** the detection engineering pieces are valuable for your resume but would violate the anti-bloat rule inside the product. As a lab that consumes the product's events, they show you can both build a security control and detect what gets past it.
-
-**Not included:** basketball-advisor and the portfolio site (engineering evidence only), the ServiceNow tool (work code; discuss with metrics), and REFLEX (separate research; can use the lab as its test range).
+**Why the split:** the detection engineering pieces would violate the anti-bloat rule inside the product, so they live in a lab that consumes the product's events.
 
 ## Repo preflight (v1.2)
 
@@ -617,7 +606,7 @@ The headline result is a leakage rate measured at a mock LLM server, not a class
 
 - Split train and test data by repository, not by random sample. Random splits let near-duplicate code leak between sets, which inflates scores.
 - Keep the evasion and red-team suites separate from training data, and never tune on them.
-- Report failures honestly. A published list of known bypasses is more credible to a security interviewer than a perfect score.
+- Report failures honestly. A published list of known bypasses is more credible than a perfect score.
 
 ### Utility benchmark method
 
@@ -681,43 +670,30 @@ Rebuild the training set so the model learns what separates real credentials fro
 
 **Timeline:** the M3 external evaluation of the current model gives Model A's result. The data rebuild runs in parallel and ships as v1.1 in January 2027. Guard v1 does not wait on it.
 
-## Security principles this project teaches
+## Security principles
 
-Each principle below comes from Saltzer and Schroeder's classic design principles or standard security practice. Each maps to a concrete part of Guard you'll build and be able to explain in an interview.
+Each principle below comes from Saltzer and Schroeder's classic design principles or standard security practice. Each maps to a concrete part of Guard.
 
-| Principle | Where it shows up in Guard | Interview talking point |
-| --- | --- | --- |
-| Complete mediation | Egress gate sees every request, not just the read tool | Why guarding one tool isn't enough when the agent has a shell |
-| Fail-safe defaults | Fail closed on scanner error; deny built-in reads of sensitive paths | Why fail-open security controls get bypassed |
-| Least privilege | Read-only MCP tools; proxy bound to localhost with a session token | How you narrowed what each component can do |
-| Defense in depth | Read tool, egress gate, commit gate | What each layer catches that the others miss |
-| Economy of mechanism | Small proxy with one job; shared detection core | Why a smaller trusted component is easier to audit |
-| Open design | Public benchmark, evasion suite, and known-bypass list | Security that survives the attacker knowing how it works |
-| Psychological acceptability | Low false positives, typed placeholders, under 50 ms overhead | Why a tool developers disable protects no one |
-| Threat modeling | STRIDE on Guard itself; explicit out-of-scope channels | How you decided what not to defend against |
-| Adversarial evaluation | Evasion and prompt-injection suites | Measuring your own weaknesses before an attacker does |
-| Secure logging | Keyed hashes only, never values | How security tools become the leak |
-
-## Company signal
-
-All four target companies now sell products that control what data flows into AI tools. Guard is a small, open, measurable version of that problem.
-
-| Company | Related product direction | What Guard signals |
-| --- | --- | --- |
-| CrowdStrike | [AI Detection and Response and AgentWorks guardrails](https://www.crowdstrike.com/en-us/press-releases/crowdstrike-launches-charlotte-ai-agentworks-ecosystem-for-building-secure-agents/); [Falcon Data Security for AI interactions](https://futurumgroup.com/insights/crowdstrike-deepens-agentic-soc-strategy-across-partners-services-and-devices/) | Endpoint-side data protection, agent security, Rust systems work, measured detection |
-| Fortinet | [FortiAI application visibility and control for AI apps](https://www.fortinet.com/corporate/about-us/newsroom/press-releases/2026/fortinet-advances-its-security-operations-platform-with-unified-soc-agentic-ai-and-expanded-endpoint-security) | Controlling AI app traffic at an egress point, which is how Fortinet thinks about security |
-| Palo Alto Networks | AI security and AppSec lines (approximate, from memory; verify current product names) | Secure SDLC, DLP for AI, SARIF and CI integration |
-| Cisco | AI security and Splunk (approximate, from memory; verify current product names) | Proxy and network-layer thinking, audit telemetry that a SIEM can ingest |
-
-The lab repo then adds the endpoint detection and SOC investigation signal that CrowdStrike and Cisco weigh most.
+| Principle | Where it shows up in Guard |
+| --- | --- |
+| Complete mediation | Egress gate sees every request, not just the read tool |
+| Fail-safe defaults | Fail closed on scanner error; deny built-in reads of sensitive paths |
+| Least privilege | Read-only MCP tools; proxy bound to localhost with a session token |
+| Defense in depth | Read tool, egress gate, commit gate |
+| Economy of mechanism | Small proxy with one job; shared detection core |
+| Open design | Public benchmark, evasion suite, and known-bypass list |
+| Psychological acceptability | Low false positives, typed placeholders, under 50 ms overhead |
+| Threat modeling | STRIDE on Guard itself; explicit out-of-scope channels |
+| Adversarial evaluation | Evasion and prompt-injection suites |
+| Secure logging | Keyed hashes only, never values |
 
 ## Milestones and roadmap
 
-v1 ships in about 8 weeks. Apply to internships from week 2 onward; don't wait for v1.
+v1 ships in about 8 weeks.
 
 | Milestone | Dates | Deliverables | Exit criteria |
 | --- | --- | --- | --- |
-| M0: Repo matches resume | Sep 26 to Oct 5 | Merge Rust core, ONNX, and MCP into main; CI running tests; README with install steps and current benchmark | A stranger can `pip install` it and reproduce your precision and recall numbers |
+| M0: Everything on main | Sep 26 to Oct 5 | Merge Rust core, ONNX, and MCP into main; CI running tests; README with install steps and current benchmark | A stranger can `pip install` it and reproduce the published precision and recall numbers |
 | M1: Read tool | Oct 6 to Oct 19 | `safe_read` and `safe_grep`; typed placeholders; Claude Code and Codex setup docs with deny rules; secret-type labels in core | Agent can read a repo with planted canaries and none appear in its context |
 | M2: Egress gate | Oct 20 to Nov 9 | Localhost proxy; full-request scanning; fail closed; audit log; mock server and canary harness; Claude Code and Codex install adapters with harpo doctor | 0 known-format canaries reach the mock server across all read paths |
 | M3: Evaluate and publish | Nov 10 to Nov 23 | Evasion and prompt-injection suites; utility, latency, and competitor comparison study; SARIF and GitHub Action; write-up and 2-minute demo video | All targets in the Evaluation plan measured and published, including failures |
@@ -883,62 +859,9 @@ No "Josh writes" item is in R0 to M2, so none was started.
 
 **Schedule risk and cut order:** scope grew after these dates were set (installer adapters, `harpo doctor`, signed-block handling, competitor comparison). If M2 or M3 slips, cut in this order: (1) OpenCode and Copilot adapters, to v1.1; (2) competitor comparison, to v1.1; (3) OCR for images, which stays pass-with-warning; (4) the full SWE-bench run, falling back to the 10-task subset with the result labeled preliminary. Never cut fail closed, `harpo doctor`, the no-plaintext-logging rule, or the canary leakage test.
 
-**Phase 2: harpocrates-lab repo with ThreatChain (Mar to May 2027)**
-
-Turn ThreatChain from an LLM wrapper into an investigation system over real telemetry. This combines the Mini-EDR and ThreatChain items from the roadmap into one repo: the separate harpocrates-lab repo, not the product.
-
-- Lab: a Windows VM with Sysmon, a Linux VM with auditd, and Zeek. Store events in DuckDB or Elastic. No Kafka unless you hit a real throughput need.
-- Attacks: Atomic Red Team runs, labeled by ATT&CK technique, inside the lab only.
-- Detection: 15 to 25 Sigma rules plus one ML detector reused from your CIC-IDS2017 work.
-- Investigation: ThreatChain maps correlated alerts to ATT&CK, cites the log events, and proposes actions behind human approval.
-- Red team: prompt injection planted in command lines, filenames, and DNS queries, with before and after numbers.
-- Link to Guard: Guard's audit log becomes one telemetry source, so a leaked-secret event can trigger an investigation.
-
-**Phase 3: Cloud detection (summer 2027, optional)**
-
-Use a separate AWS sandbox account with budget alerts and Stratus Red Team or CloudGoat for attack emulation. This is how you legitimately earn the IAM and S3 experience your resume currently lists.
-
-**REFLEX (parallel, research only)**
-
-Cost isn't the blocker it seems. A 4B-parameter model quantized to 4 bits needs roughly 3 to 4 GB of memory for its weights. That runs on a consumer GPU, an Apple Silicon Mac, or a rented cloud GPU billed by the hour. You don't need a DGX Spark. Use the lab repo as REFLEX's cyber range, so experiments run on real telemetry instead of synthetic transcripts.
-
-**ServiceNow ticket project (do this now)**
-
-Before it launches, record a baseline: tickets per release, duplicate rate, and Service Desk time per ticket. After launch, track duplicates caught, false merges, and human overrides. Real production metrics from your job will outweigh any portfolio number. If ITS handles security findings, ask whether the same deduplication could apply to them.
-
-## Resume and repo alignment
-
-Fix these before applying widely. Security interviewers verify claims, and a mismatch between resume and repo costs more than a modest bullet ever gains.
-
-| Resume claim | What's actually true | Fix |
-| --- | --- | --- |
-| Harpocrates: Rust core, ONNX, MCP server "shipped" | Built, but not on the main branch | Merge to main in M0. Until then, a recruiter clicking your GitHub sees a Python-only project. |
-| Harpocrates: "adopted by 3 developer teams" | Unverified here | Be ready to name the teams and how they used it. If it was informal, say "used by." |
-| ThreatChain: end-to-end Splunk investigation, approval-gated LangGraph, 189-test suite | You describe it as a simple LLM wrapper that maps attacks to ATT&CK | Rewrite the bullet to match the repo today, or do the lab work first. The repo also needs to be findable under the name on your resume. |
-| ThreatChain: 1.00 mean reciprocal rank | A perfect score | Expect scrutiny. A perfect MRR usually means the test set is too small or too easy. Report the set size, or add harder queries and report the real number. |
-| Skills: AWS S3 and IAM | No S3 experience; used IAM but never configured it | Remove both until Phase 3, or reword to "IAM (consumer)." Keep Lambda, EKS, and Secrets Manager, which are real. |
-
-What's already strong and should stay: production EKS and Lambda work, 82 stored procedures with zero defects, leading a 3-person team, Security+, and the VA anomaly-detection work, which is directly relevant to detection engineering.
-
-## Interview readiness and open questions
-
-By M3 you should be able to explain each of these without notes:
-
-- Why Shannon entropy alone produces false positives, and what the ML stage adds
-- What complete mediation means, and why Guard needs the egress gate
-- How an HTTP request reaches the LLM API: DNS, TCP, TLS handshake, and where Guard sits
-- Why fail closed, and what it costs in usability
-- Why keyed hashes instead of plain hashes in logs
-- How prompt injection works, and why tool output is untrusted input
-- What your evasion suite found that you haven't fixed yet, and how your results compare with RedactProxy and claude-code-redact
-
-Keep 20 to 30% of your weekly time on coding-interview practice and fundamentals: Windows processes, Linux permissions, TCP/IP, DNS, TLS, and authentication (OAuth, SAML, Kerberos). Project depth gets you the interview; fundamentals pass it.
-
-**Open questions**
+## Open questions
 
 - [x] Confirm how Codex can deny built-in reads per path (hooks or sandbox rules). Answered in M1: a sandbox permission profile plus a `PreToolUse` hook on `Bash` (`docs/setup.md`, section 4)
 - [ ] Whether Codex's ChatGPT sign-in honors a custom base URL. Partly answered: the gate has a ChatGPT-login upstream (FR-GATE-06), and Codex with a fake ChatGPT login works through it against the mock provider (g5, Oct 21). The live check against chatgpt.com with a real login is still open
 - [x] Choose the proxy's request-parsing strategy for each provider's API format. Decided Oct 19, 2026 for Anthropic Messages and OpenAI Responses (Gate design decisions, under Requirements); OpenAI Chat Completions waits for the Copilot adapter
 - [x] Decide whether harpo-read is Python (faster to build) or Rust (one language with the core). Built in Python (M1)
-- [ ] Find ThreatChain's current repo name and decide whether to rename it to match the resume
-- [ ] Check what baseline ticket data the ServiceNow project can capture before launch
