@@ -192,6 +192,7 @@ def test_fr_read_06_clean_and_new_files_edit_without_a_prompt(proj: Path, home: 
 def test_fr_read_06_no_prompt_without_a_human_keeps_the_refusal(proj: Path, home: Path, capsys, ask, mode) -> None:
     code, decision, reason = _decision(_edit(proj, mode=mode), capsys, ask=ask)
     assert (code, decision) == (0, "deny") and "Ask the user" in reason and "app.py" in reason
+    assert "contains secrets" in reason and "mcp__harpo__safe_edit" in reason
     assert not _file(home).exists()
 
 
@@ -364,6 +365,7 @@ def test_fr_read_06_unwritable_grants_dir_fails_closed(proj: Path, home: Path, c
     (home / ".harpocrates").write_text("a file where the directory should be")
     code, decision, reason = _decision(_edit(proj), capsys)
     assert (code, decision) == (0, "deny") and "Ask the user" in reason
+    assert "contains secrets" in reason and "mcp__harpo__safe_edit" in reason
 
 
 # ---- review round 1
