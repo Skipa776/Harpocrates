@@ -93,7 +93,7 @@ def test_fr_install_01_claude_fresh_install_writes_every_piece(home: Path, fake_
     note = (home / ".claude" / "CLAUDE.md").read_text()
     assert note.count(CLAUDE_START) == 1 and note.count(CLAUDE_END) == 1
     assert harness.CLAUDE_NOTE in note
-    assert "Edit directly" in harness.CLAUDE_NOTE and "once per file and session" in harness.CLAUDE_NOTE
+    assert "safe_edit after safe_read" in harness.CLAUDE_NOTE and "Edit directly" not in harness.CLAUDE_NOTE
 
 
 def test_fr_install_01_claude_second_install_is_a_no_op(home: Path, fake_claude: Path) -> None:
@@ -204,7 +204,7 @@ def test_fr_install_01_codex_fresh_install(home: Path) -> None:
     assert cfg == want and cfg["default_permissions"] == "harpo"
     assert "--ask" not in text and "deny-only" in text.lower()  # Codex fails open on ask
     agents = (home / ".codex" / "AGENTS.md").read_text()
-    assert harness.CODEX_NOTE in agents and "Ask the user to edit such files." in agents
+    assert harness.CODEX_NOTE in agents and "safe_edit after safe_read" in agents
     assert "Edit directly" not in agents
     assert any("/hooks" in n for n in report[0].notes)
 

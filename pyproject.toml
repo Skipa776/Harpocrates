@@ -131,6 +131,7 @@ enforce = [
     "cli/Harpocrates/detectors/entropy_detector.py",
     "cli/Harpocrates/detectors/path_tokens.py",
     "cli/Harpocrates/detectors/ported_rules.py",
+    "cli/Harpocrates/edit.py",
     "cli/Harpocrates/envvars.py",
     "cli/Harpocrates/gate/__main__.py",
     "cli/Harpocrates/gate/blocks.py",

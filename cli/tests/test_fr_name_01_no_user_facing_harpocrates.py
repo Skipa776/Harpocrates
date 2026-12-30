@@ -201,7 +201,7 @@ def test_fr_name_01_no_user_facing_harpocrates_in_generated_text() -> None:
 def test_fr_name_01_the_mcp_server_is_named_harpo_and_its_tools_do_not_say_harpocrates() -> None:
     assert server.mcp.name == "harpo"
     tools = asyncio.run(server.mcp.list_tools())
-    assert {t.name for t in tools} == {"scan_text", "scan_file", "safe_read", "safe_grep"}
+    assert {t.name for t in tools} == {"scan_text", "scan_file", "safe_read", "safe_grep", "safe_edit"}
     bad = {t.name: _found(f"{t.name}\n{t.description or ''}") for t in tools if _found(f"{t.name}\n{t.description or ''}")}
     assert not bad, json.dumps(bad, indent=1)
 

@@ -161,10 +161,11 @@ def test_fr_read_06_setup_text_says_reads_are_refused_and_only_edits_prompt() ->
     claude = setup_instructions("claude-code")
     assert CLAUDE_NOTE in claude and "Yes lets Claude read" not in claude
     assert "refused" in claude and "safe_read" in claude and "edit" in claude.lower()
-    assert CLAUDE_NOTE.startswith(AGENT_NOTE) and "To edit such a file, use Edit directly" in CLAUDE_NOTE
-    assert "once per file and session" in CLAUDE_NOTE
+    assert CLAUDE_NOTE.startswith(AGENT_NOTE) and "safe_edit after safe_read" in CLAUDE_NOTE
+    assert "Edit directly" not in CLAUDE_NOTE
     codex = setup_instructions("codex")
-    assert CODEX_NOTE in codex and CODEX_NOTE.endswith("Ask the user to edit such files.")
+    assert CODEX_NOTE == CLAUDE_NOTE and CODEX_NOTE in codex
+    assert "safe_edit after safe_read" in codex
     assert "Edit directly" not in codex
 
 

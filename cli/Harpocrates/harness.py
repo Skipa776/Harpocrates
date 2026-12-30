@@ -42,9 +42,15 @@ AGENT_NOTE = (
     "tools. Read them with the harpo MCP tools safe_read and safe_grep; secrets come back as "
     "<<HARPO:type:hash>> placeholders. Never try to recover a placeholder's value."
 )
-# Claude Code asks the user before an edit of such a file (FR-READ-06); Codex has no edit prompt.
-CLAUDE_NOTE = AGENT_NOTE + " To edit such a file, use Edit directly: the user is asked once per file and session."
-CODEX_NOTE = AGENT_NOTE + " Ask the user to edit such files."
+# One note for both harnesses: a change to such a file goes through safe_edit, which the installer does not allow
+# automatically (MCP_TOOLS above stays the two read tools).
+CLAUDE_NOTE = AGENT_NOTE + (
+    " To change text in such a file, or in any file whose built-in read or edit was refused for secrets, use the "
+    "harpo MCP tool safe_edit after safe_read instead of the built-in edit tools: it makes one exact replacement "
+    "outside the secrets without showing them. It may need the user's approval; if it is refused, ask the user to "
+    "make the change."
+)
+CODEX_NOTE = CLAUDE_NOTE
 # flip when the egress gate ships (M2); until then no harness has more than the read tool.
 GATE_AVAILABLE = False
 
@@ -336,9 +342,11 @@ The "hooks" entry scans every file before a built-in Read, Edit or Write, a cont
 command such as `cat` touches it. If the file holds a secret, a read is refused with a pointer to
 safe_read / safe_grep, in every mode. Only an EDIT of such a file prompts you ("Harpo:" naming the
 file), once per file and session, even in accept-edits mode; Yes lets Claude change it (and read it
-as-is, so its values reach the provider), No leaves it untouched. A folder of known false alarms (hashes,
-build output) can be allowed for good with `harpo allow <path>`; each pass is logged in
-~/.harpo/allow.log. The deny rules above still win over the allowlist.
+as-is, so its values reach the provider), No leaves it untouched. To change such a file without exposing it,
+let Claude use the harpo tool safe_edit: it replaces text outside the secrets, never shows them, and is not
+allowed automatically: in the default permission mode Claude Code asks you before using it. A folder of
+known false alarms (hashes, build output) can be allowed for good with `harpo allow <path>`; each pass is
+logged in ~/.harpo/allow.log. The deny rules above still win over the allowlist.
 Limit: a script that opens files itself gets through; the egress
 gate covers that. For OS-level blocking of the secret paths, see the sandbox step in docs/setup.md."""
     if harness == "codex":
@@ -358,6 +366,9 @@ gate covers that. For OS-level blocking of the secret paths, see the sandbox ste
 4. Check: `codex mcp list` shows {MCP_NAME} enabled. In a repo with a .env,
    `codex sandbox -- cat .env` prints "Operation not permitted", and asking Codex to show
    config files that hold a token gets the hook's refusal and a safe_read retry.
+
+To change such a file, Codex can use the harpo tool safe_edit, which replaces text outside the secrets and never
+shows them. This is untested on Codex.
 
 Limit: the profile applies to sandboxed commands only. Running with sandbox_mode = "danger-full-access"
 or --dangerously-bypass-approvals-and-sandbox turns it off."""

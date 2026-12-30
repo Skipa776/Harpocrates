@@ -90,6 +90,19 @@ None of these channels is meant to carry prompt content, but Guard can't verify 
 - A grant names a path, not a file's content. If the file is replaced during the session (for example by `git checkout`), the grant still applies to the new file.
 - Codex has no edit prompt. Its edits to such a file are refused, and you make them yourself.
 
+**The edit tool.** `safe_edit` lets the agent change text in a file that holds a secret without its detected secrets going to the provider. It makes one exact replacement outside the detected secrets, runs detection again on the result and refuses if the set of detected values would differ. Its limits:
+- It protects only what the detector finds. A secret the detector misses is visible through `safe_read` as before, and `safe_edit` treats it as ordinary text.
+- It refuses every edit while the text model is not loaded in the tool's process (no model files, or a failed load), because it could not then tell whether an edit changes what the model flags. After `harpo model install`, restart the session.
+- An agent can test a whole guessed value with it: an edit that adds text equal to a hidden value is accepted, and one that adds a different secret-like value is refused. Writing a guess to another file and comparing placeholders already allows the same.
+- It cannot judge what a change means. An agent can change text beside a secret, such as the address a token is sent to or the code that uses it. Review such changes as you would any edit by an agent.
+- A shell command that prints the file or its diff afterwards (`git diff`, `cat`) is not redacted by this tool. The hook refuses the ones it recognises; Git output and scripts can get past it, as described above. The tool's answer tells the agent to check its change with `safe_read`.
+- It is not allowed automatically. Claude Code's Edit rules and Codex's sandbox do not apply to an MCP tool, so your approval of the tool is the control. An unattended session can use it only if you allowed it beforehand.
+- A file under a Read deny rule (such as `.env`) that holds no detected secret cannot be changed by the agent: `safe_edit` refuses it and the built-in edit is denied. You make that change.
+- It refuses a file that is itself a symlink or has more than one hard link, any path that resolves outside the working folder, `.git`, `.claude`, `.codex`, `.mcp.json` and Harpo's state folder. It also refuses text that is not UTF-8 or holds a NUL character, because the hook and `safe_read` would read such a file differently.
+- While it writes, the whole new file is held in a temporary file beside the target (`.harpo-edit-*.tmp`, readable only by you until it takes the target's mode). It is removed when the write ends or fails. If the process is killed in between, it stays and holds the secrets: delete it.
+- In a session that can ask, the prompt for a built-in edit does not name `safe_edit` yet; the note the installer writes and the tool's description do.
+- Not measured: whether an agent chooses this tool over its built-in edit, and the effect on task completion and cost. It is untested on Codex.
+
 **What helps:** approve edits only for files you accept sending to the provider, and keep the allowlist short.
 
 ## Residual risk 5: the hook's own interpreter and the user site

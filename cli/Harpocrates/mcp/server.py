@@ -22,6 +22,7 @@ from typing import Any, Dict, List, Optional
 
 from mcp.server.fastmcp import FastMCP
 
+from Harpocrates import edit
 from Harpocrates.audit import FindingsLog
 from Harpocrates.core.classification import secret_type
 from Harpocrates.core.detector import detect_file, detect_text
@@ -178,7 +179,7 @@ def scan_file(
 def safe_read(path: str, start_line: Optional[int] = None, end_line: Optional[int] = None) -> str:
     """
     Description: Read a text file with every detected secret replaced by <<HARPO:type:hash4>>.
-        Use this instead of the built-in file read.
+        Use this instead of the built-in file read. To change text outside the secrets, use safe_edit.
     Parameters:
         path: Text file path to read.
         start_line: Optional 1-based inclusive first line of the range to return.
@@ -211,6 +212,24 @@ def safe_grep(pattern: str, path: str = ".", max_matches: int = 200) -> str:
         failure, failing closed by redacting all candidates if verification fails.
     """
     return _redactor.safe_grep(pattern, path, max_matches)
+
+
+@mcp.tool()
+def safe_edit(path: str, old_string: str, new_string: str) -> str:
+    """
+    Description: Change text in a file that holds detected secrets without seeing them. Use it after safe_read, instead
+        of the built-in edit, when the built-in read or edit of the file was refused. old_string is visible text copied
+        from safe_read without the line-number prefix and must occur exactly once; neither string may include a
+        <<HARPO:...>> placeholder. It may need the user's approval.
+    Parameters:
+        path: File path to edit, relative to the working folder or absolute.
+        old_string: Visible text to replace, copied from safe_read; must occur exactly once in the visible text.
+        new_string: Replacement text; must differ from old_string and include no placeholder.
+    Output: "Edited <path>: 1 replacement at line <n>. Check it with safe_read: a shell command that prints the file or its
+        diff shows the secrets." and nothing from the file. Raises ValueError with a fixed
+        message for every refusal, and nothing is written; detection errors propagate.
+    """
+    return edit.safe_edit(path, old_string, new_string)
 
 
 def main() -> None:

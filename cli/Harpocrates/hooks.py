@@ -687,7 +687,8 @@ def _edit(tool: str, args: dict, cwd: Path, event: dict) -> int:
                     "of this session; these values go to the model provider as-is. Choose No to keep them "
                     "protected: Claude can still read it with mcp__harpo__safe_read.")
     return _deny(f"{shown} ({kinds}) contains secrets, and a built-in edit shows its content to the model. "
-                 "Ask the user to make this change.")
+                 f"Use {_tool_ref('safe_edit')} to change text outside the secrets; it may need the user's "
+                 "approval. Ask the user to make this change if it is refused.")
 
 
 # ---------------------------------------------------------------------------------------- searching
